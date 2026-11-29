@@ -90,12 +90,38 @@ local function Solo(p, TU)
 	p:Note("Left-click a frame to target, right-click for the usual menu. Size and position changes made in combat apply when it ends.")
 end
 
+local function Cast(p, TU)
+	local c = TU:CastCfg()
+	local function Get(k) return function() return c[k] end end
+	local function Set(k) return function(v) c[k] = v; TU:ApplyCast() end end
+
+	p:Check("Use the TitanUnits cast bar", Get("enabled"), Set("enabled"))
+	p:Check("Hide Blizzard's cast bar", Get("hideBlizzard"), Set("hideBlizzard"))
+	p:Buttons({
+		{ function() return c.locked and "Unlock to move" or "Lock" end, function() TU:SetCastLocked(not c.locked) end,
+			"Unlocked: a green box shows the bar. Drag = move, mouse wheel = width, Shift+wheel = height, Ctrl+wheel = scale." },
+		{ "Test cast", function() TU:TestCast() end, "Runs a pretend 2.5 second cast so you can see it." },
+		{ "Reset", function() TU:ResetCast() end, "Default size and spot (above the action bars)." },
+	})
+	p:Header("Size")
+	p:Slider("Width", 80, 600, 2, Get("width"), Set("width"))
+	p:Slider("Height", 10, 50, 1, Get("height"), Set("height"))
+	p:Slider("Scale", 0.5, 2, 0.05, Get("scale"), Set("scale"), P)
+	p:Header("Show")
+	p:Check("Spell icon", Get("icon"), Set("icon"))
+	p:Check("Time left / total", Get("timeText"), Set("timeText"))
+	p:Check("Latency (red block at the end of a cast)", Get("latency"), Set("latency"),
+		"Your lag. Once the bar is in the red you can press your next spell.")
+	p:Note("Gold = casting, green = channelling or the cast went off, red = interrupted or failed. The target's cast bar is on the Player & target page.")
+end
+
 UI:Register({
 	name = "TitanUnits", global = "TitanUnits",
 	summary = "Modern player/target frames with animated 3D faces, and tanking party/raid frames.",
-	ready = function(ns) return ns.db ~= nil and ns.party ~= nil and ns.SoloCfg ~= nil end,
+	ready = function(ns) return ns.db ~= nil and ns.party ~= nil and ns.SoloCfg ~= nil and ns.CastCfg ~= nil end,
 	pages = {
 		{ key = "solo", label = "Player & target", build = Solo, noCombat = true },
+		{ key = "cast", label = "Cast bar", build = Cast },
 		{ key = "group", label = "Group frames", build = Build, noCombat = true },
 	},
 })

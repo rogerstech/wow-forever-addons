@@ -7,7 +7,7 @@ They were written against Blizzard's own Forever-branch UI source.
 |-------|--------------|---------|
 | **TitanUI** | One settings window for all of them: addons (and their pages) in a tree on the left, settings on the right. | `/tui` |
 | **TitanCraft** | A faster crafting window you can move. Sorts recipes that give a skill point to the top, crafts your next skill-up in one click, shows what you can make and what you're missing, a shopping list for N crafts and a Buy missing button at vendors. | `/tcraft` |
-| **TitanUnits** | Modern player and target frames with an animated 3D face portrait, boss frames, class badge, health/mana text, target level/elite tag, target cast bar, your threat on the target and its buffs/debuffs. Plus party and raid frames for tanking: health and mana, range fading, your target outlined, and a red border on anyone who has pulled a mob off you. | `/tunits` |
+| **TitanUnits** | Modern player and target frames with an animated 3D face portrait, boss frames, class badge, health/mana text, target level/elite tag, target cast bar, your own cast bar (drag it anywhere, any size), your threat on the target and its buffs/debuffs. Plus party and raid frames for tanking: health and mana, range fading, your target outlined, and a red border on anyone who has pulled a mob off you. | `/tunits` |
 | **TitanGear** | One-click gear sets (e.g. Tank and Ret): a small bar, keys, and `/tgear Tank` for macros. | `/tgear` |
 | **TitanFish** | Fishing helper: double-right-click the water to cast, louder splash while you fish, one-click best lure with time left, pole/weapon swap, catch log, and your skill vs the zone. | `/tfish` |
 | **TitanTips** | Better tooltips: item level, which of your professions use an item, how many your other characters hold, class-coloured names and who a unit is targeting. | `/ttips` |
@@ -316,6 +316,13 @@ difficulty, `??` for skull), an Elite / Rare / Boss tag, a **cast bar** (orange 
 **green border = it's attacking you, red = it isn't**, with your threat % above. If the target isn't loaded
 near you, the portrait falls back to the flat picture. Portrait style (3D face, flat picture, class icon),
 size, and the target options are in TitanUI > TitanUnits > Player & target. `/tunits unlock` to drag them.
+
+**Your cast bar.** Replaces Blizzard's player cast bar (made invisible) with one you can put anywhere and size freely:
+spell icon, spell name, time left / total, and a red latency block at the end (once the bar is in the red you can press
+your next spell). Gold = casting, green = channelling or the cast went off, red = interrupted / failed.
+`/tunits unlock` (or TitanUI > TitanUnits > Cast bar > Unlock) shows it in a green box: **drag** to move, **mouse wheel** = width,
+**Shift + wheel** = height, **Ctrl + wheel** = scale, **right-click** = a test cast. Width, height and scale are also sliders in TitanUI.
+`/tunits cast` runs a test cast, `/tunits cast reset` puts it back above the action bars.
 
 **Group frames.** Party and raid frames for tanking. Left-click a frame to target, right-click for the menu.
 

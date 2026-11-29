@@ -758,9 +758,11 @@ SlashCmdList.TITANUNITS = function(msg)
 	if cmd == "unlock" then
 		TU:SetLocked(false)
 		TU:SetSoloLocked(false)
+		TU:SetCastLocked(false)
 	elseif cmd == "lock" then
 		TU:SetLocked(true)
 		TU:SetSoloLocked(true)
+		TU:SetCastLocked(true)
 	elseif cmd == "solo" then
 		TU.db.showSolo = not TU.db.showSolo
 		TU:ApplyLayout()
@@ -771,11 +773,16 @@ SlashCmdList.TITANUNITS = function(msg)
 		elseif m == "raid" then TU:SetTest("raid")
 		elseif m == "boss" or m == "bosses" then TU:SetTest("boss")
 		else TU:SetTest("party") end
+	elseif cmd == "cast" or cmd == "cast test" then
+		TU:TestCast()
+	elseif cmd == "cast reset" then
+		TU:ResetCast()
 	elseif cmd == "reset" then
 		TU.db.pos, TU.db.raidPos, TU.db.bossPos = nil, nil, nil
 		TU:ApplyLayout()
 	else
-		TU:Print("/tunits unlock | lock - move the player, target and group frames")
+		TU:Print("/tunits unlock | lock - move the player, target, cast bar and group frames")
+		print("  /tunits cast - a test cast on your cast bar;  /tunits cast reset - its default size and spot")
 		print("  /tunits solo - show your own frame while solo (to set them up)")
 		print("  /tunits test party | raid | boss | off - fake frames to place and size them")
 		print("  /tunits reset - back to the default spot.  All settings: /tui units")
@@ -817,6 +824,7 @@ ev:SetScript("OnEvent", function(_, event, a1)
 		TU.party, TU.raid = party, raid
 		TU:ApplyLayout()
 		TU:SetupSolo()
+		TU:SetupCast()
 		for e in pairs(UNIT_EVENTS) do pcall(ev.RegisterEvent, ev, e) end
 		for _, e in ipairs({ "PLAYER_TARGET_CHANGED", "GROUP_ROSTER_UPDATE", "PLAYER_REGEN_ENABLED", "PLAYER_REGEN_DISABLED", "PLAYER_ENTERING_WORLD", "INSTANCE_ENCOUNTER_ENGAGE_UNIT", "UNIT_TARGETABLE_CHANGED" }) do
 			ev:RegisterEvent(e)

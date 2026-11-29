@@ -169,28 +169,7 @@ local function Create(unit)
 		f.threat = v:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 		f.auras = {}
 		-- Cast bar under the target frame.
-		local cb = CreateFrame("StatusBar", nil, f.v)
-		cb:SetStatusBarTexture(TEX)
-		local cbg = cb:CreateTexture(nil, "BACKGROUND")
-		cbg:SetAllPoints()
-		cbg:SetColorTexture(0.05, 0.05, 0.07, 0.85)
-		cb.edge = Edges(cb, 1)
-		cb.edge:Color(0, 0, 0, 1)
-		cb.icon = cb:CreateTexture(nil, "ARTWORK")
-		cb.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-		cb.text = cb:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-		cb.text:SetPoint("LEFT", 6, 0)
-		cb.text:SetPoint("RIGHT", -40, 0)
-		cb.text:SetJustifyH("LEFT")
-		cb.text:SetWordWrap(false)
-		cb.time = cb:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-		cb.time:SetPoint("RIGHT", -5, 0)
-		cb.shield = cb:CreateTexture(nil, "OVERLAY")
-		cb.shield:SetSize(14, 14)
-		cb.shield:SetTexture("Interface\\CastingBar\\UI-CastingBar-Small-Shield")
-		cb.shield:SetAlpha(0)
-		cb.token, cb.startT, cb.endT, cb.channel = 0, false, 0, false
-		cb:Hide()
+		local cb = TU:NewCastBar(f.v)
 		f.cast = cb
 	end
 
@@ -510,12 +489,79 @@ function TU:SoloAuras(f)
 end
 
 ---------------------------------------------------------------------------
--- Target cast bar.
+-- Cast bars (target, and your own in Cast.lua).
 -- Best case the cast's start/end times are readable and the bar fills smoothly. If the game
 -- hides them, it tries the game's own timer; if that's refused too, the bar shows the spell
 -- name and icon (full) so you still see what's coming.
 local ORANGE, GREY = CreateColor(1, 0.7, 0.1, 1), CreateColor(0.6, 0.6, 0.65, 1)
+local GOLD, GREEN = CreateColor(1, 0.75, 0.1, 1), CreateColor(0.3, 0.85, 0.3, 1)
 local SHIELD_ON = 1
+
+function TU:NewCastBar(parent)
+	local cb = CreateFrame("StatusBar", nil, parent)
+	cb:SetStatusBarTexture(TEX)
+	cb:SetMinMaxValues(0, 1)
+	local cbg = cb:CreateTexture(nil, "BACKGROUND")
+	cbg:SetAllPoints()
+	cbg:SetColorTexture(0.05, 0.05, 0.07, 0.85)
+	cb.edge = Edges(cb, 1)
+	cb.edge:Color(0, 0, 0, 1)
+	cb.icon = cb:CreateTexture(nil, "ARTWORK")
+	cb.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+	-- Red block at the end of a cast = your latency (let go of the next key there).
+	cb.lag = cb:CreateTexture(nil, "ARTWORK", nil, 2)
+	cb.lag:SetColorTexture(1, 0.1, 0.1, 0.5)
+	cb.lag:SetPoint("TOPRIGHT")
+	cb.lag:SetPoint("BOTTOMRIGHT")
+	cb.lag:Hide()
+	cb.text = cb:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	cb.text:SetPoint("LEFT", 6, 0)
+	cb.text:SetPoint("RIGHT", -40, 0)
+	cb.text:SetJustifyH("LEFT")
+	cb.text:SetWordWrap(false)
+	cb.time = cb:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	cb.time:SetPoint("RIGHT", -5, 0)
+	cb.shield = cb:CreateTexture(nil, "OVERLAY")
+	cb.shield:SetSize(14, 14)
+	cb.shield:SetTexture("Interface\\CastingBar\\UI-CastingBar-Small-Shield")
+	cb.shield:SetAlpha(0)
+	cb.token, cb.startT, cb.endT, cb.channel, cb.live = 0, false, 0, false, false
+	cb:Hide()
+	return cb
+end
+
+-- Nothing being cast: hide (or, for your own bar while unlocked, show the preview).
+local function Idle(cb)
+	cb:SetScript("OnUpdate", nil)
+	cb.startT, cb.live, cb.holdUntil = false, false, nil
+	cb.lag:Hide()
+	if cb.idle then cb.idle(cb) else cb:Hide() end
+end
+TU.CastIdle = Idle
+
+-- Full bar in one colour for a moment (interrupted, failed, finished).
+local function Flash(cb, r, g, b, text, dur)
+	cb:SetScript("OnUpdate", nil)
+	cb.startT, cb.live = false, false
+	cb.lag:Hide()
+	cb:SetMinMaxValues(0, 1)
+	cb:SetValue(1)
+	cb:GetStatusBarTexture():SetVertexColor(r, g, b)
+	if text then cb.text:SetText(text) end
+	cb.time:SetText("")
+	cb.token = cb.token + 1
+	local token = cb.token
+	cb.holdUntil = GetTime() + dur
+	cb:Show()
+	C_Timer.After(dur, function() if cb.token == token then Idle(cb) end end)
+end
+
+-- Does this event belong to the cast on the bar? (You can press another spell mid-cast:
+-- that one fails, the cast on the bar doesn't.) Unknown = assume yes.
+local function SameCast(cb, guid)
+	if guid == nil or Secret(guid) or cb.castID == nil then return true end
+	return guid == cb.castID
+end
 
 local function CastOnUpdate(cb)
 	if not cb.startT then return end
@@ -523,47 +569,31 @@ local function CastOnUpdate(cb)
 	local total = cb.endT - cb.startT
 	if total <= 0 then return end
 	local p = (now - cb.startT) / total
-	if p >= 1 then cb:Hide() return end
+	if p >= 1 then
+		if cb.test then return Flash(cb, GREEN.r, GREEN.g, GREEN.b, nil, 0.3) end
+		-- Wait for the game to say the cast ended; give up after a second.
+		cb:SetValue(cb.channel and 0 or 1)
+		cb.time:SetText("")
+		if now > cb.endT + 1 then Idle(cb) end
+		return
+	end
 	cb:SetValue(cb.channel and (1 - p) or p)
-	cb.time:SetFormattedText("%.1f", cb.endT - now)
+	if cb.showTotal then
+		cb.time:SetFormattedText("%.1f / %.1f", cb.endT - now, total)
+	else
+		cb.time:SetFormattedText("%.1f", cb.endT - now)
+	end
 end
 
-function TU:SoloCast(f, event)
-	local cb = f and f.cast
-	if not cb then return end
-	local c = self:SoloCfg()
-	if not c.castbar then cb:Hide() return end
-	if event == "UNIT_SPELLCAST_INTERRUPTED" or event == "UNIT_SPELLCAST_FAILED" then
-		cb:SetScript("OnUpdate", nil)
-		cb.startT = false
-		cb:SetMinMaxValues(0, 1)
-		cb:SetValue(1)
-		cb:GetStatusBarTexture():SetVertexColor(0.9, 0.15, 0.1)
-		cb.text:SetText(event == "UNIT_SPELLCAST_INTERRUPTED" and "Interrupted" or "Failed")
-		cb.time:SetText("")
-		cb.token = cb.token + 1
-		local token = cb.token
-		C_Timer.After(0.6, function() if cb.token == token then cb:Hide() end end)
-		return
-	end
-	local channel = false
-	local name, text, tex, startMs, endMs, _, _, notInt = UnitCastingInfo("target")
-	if not Secret(name) and name == nil then
-		name, text, tex, startMs, endMs, _, notInt = UnitChannelInfo("target")
-		channel = true
-	end
-	if not Secret(name) and name == nil then
-		cb:SetScript("OnUpdate", nil)
-		cb.startT = false
-		cb:Hide()
-		return
-	end
-	cb.token = cb.token + 1
-	cb.channel = channel
-	cb.text:SetText(text or name)
-	cb.icon:SetTexture(tex)
-	-- Orange = can be interrupted, grey with a shield = can't.
+local function Colour(cb, channel, notInt)
 	local bar = cb:GetStatusBarTexture()
+	if cb.playerColors then
+		local col = channel and GREEN or GOLD
+		bar:SetVertexColor(col.r, col.g, col.b)
+		cb.shield:SetAlpha(0)
+		return
+	end
+	-- Orange = can be interrupted, grey with a shield = can't.
 	if Secret(notInt) then
 		if bar.SetVertexColorFromBoolean then bar:SetVertexColorFromBoolean(notInt, GREY, ORANGE) end
 		AlphaFromBoolean(cb.shield, notInt, SHIELD_ON, 0)
@@ -572,6 +602,55 @@ function TU:SoloCast(f, event)
 	else
 		bar:SetVertexColor(ORANGE:GetRGB()); cb.shield:SetAlpha(0)
 	end
+end
+
+local function Latency(cb, channel)
+	cb.lag:Hide()
+	if not cb.showLatency or channel or not cb.startT then return end
+	local total = cb.endT - cb.startT
+	local _, _, home, world = GetNetStats()
+	local ms = Clean(world, 0)
+	if not ms or ms <= 0 then ms = Clean(home, 0) or 0 end
+	if total <= 0 or ms <= 0 then return end
+	local w = cb:GetWidth() * math.min(ms / 1000 / total, 1)
+	if w >= 1 then cb.lag:SetWidth(w); cb.lag:Show() end
+end
+
+function TU:DrawCast(cb, unit, event, guid)
+	if event == "UNIT_SPELLCAST_INTERRUPTED" or event == "UNIT_SPELLCAST_FAILED" then
+		if not cb.live or not SameCast(cb, guid) then return end
+		Flash(cb, 0.9, 0.15, 0.1, event == "UNIT_SPELLCAST_INTERRUPTED" and "Interrupted" or "Failed", 0.6)
+		return
+	end
+	if event == "UNIT_SPELLCAST_SUCCEEDED" then
+		if cb.live and not cb.channel and cb.successFlash and SameCast(cb, guid) then
+			Flash(cb, GREEN.r, GREEN.g, GREEN.b, nil, 0.3)
+		end
+		return
+	end
+	local channel = false
+	local name, text, tex, startMs, endMs, _, castID, notInt = UnitCastingInfo(unit)
+	if not Secret(name) and name == nil then
+		name, text, tex, startMs, endMs, _, notInt = UnitChannelInfo(unit)
+		castID = nil
+		channel = true
+	end
+	if not Secret(name) and name == nil then
+		if cb.holdUntil and GetTime() < cb.holdUntil then return end   -- a flash is showing
+		-- A cast that ran to the end and stopped = it went off.
+		if cb.live and not cb.channel and cb.successFlash and cb.startT and GetTime() >= cb.endT - 0.25 then
+			return Flash(cb, GREEN.r, GREEN.g, GREEN.b, nil, 0.3)
+		end
+		Idle(cb)
+		return
+	end
+	cb.token = cb.token + 1
+	cb.holdUntil, cb.live, cb.test, cb.isPreview = nil, true, false, false
+	cb.channel = channel
+	cb.castID = (castID ~= nil and not Secret(castID)) and castID or nil
+	cb.text:SetText(text or name)
+	cb.icon:SetTexture(tex)
+	Colour(cb, channel, notInt)
 	cb:SetMinMaxValues(0, 1)
 	cb.time:SetText("")
 	if not Secret(startMs) and not Secret(endMs) and startMs and endMs then
@@ -586,12 +665,36 @@ function TU:SoloCast(f, event)
 		if getDur and cb.SetTimerDuration then
 			local dir = Enum and Enum.StatusBarTimerDirection
 			ok = pcall(function()
-				cb:SetTimerDuration(getDur("target"), nil, dir and (channel and dir.RemainingTime or dir.ElapsedTime) or nil)
+				cb:SetTimerDuration(getDur(unit), nil, dir and (channel and dir.RemainingTime or dir.ElapsedTime) or nil)
 			end)
 		end
 		if not ok then cb:SetValue(1) end
 	end
+	Latency(cb, channel)
 	cb:Show()
+end
+
+-- A pretend 2.5 s cast, to see the bar while placing it.
+function TU:FakeCast(cb, label)
+	cb.token = cb.token + 1
+	cb.holdUntil, cb.live, cb.test, cb.isPreview, cb.channel, cb.castID = nil, true, true, false, false, nil
+	cb.text:SetText(label or "Test cast")
+	cb.icon:SetTexture("Interface\\Icons\\Spell_Holy_HolyBolt")
+	Colour(cb, false, false)
+	cb:SetMinMaxValues(0, 1)
+	cb.startT = GetTime()
+	cb.endT = cb.startT + 2.5
+	cb:SetScript("OnUpdate", CastOnUpdate)
+	CastOnUpdate(cb)
+	Latency(cb, false)
+	cb:Show()
+end
+
+function TU:SoloCast(f, event, guid)
+	local cb = f and f.cast
+	if not cb then return end
+	if not self:SoloCfg().castbar then cb:SetScript("OnUpdate", nil); cb.live = false; cb:Hide() return end
+	self:DrawCast(cb, "target", event, guid)
 end
 
 function TU:SoloUpdate(f, what)
@@ -683,11 +786,11 @@ function TU:SetupSolo()
 		"PLAYER_UPDATE_RESTING", "GROUP_ROSTER_UPDATE", "PLAYER_ENTERING_WORLD", "PARTY_LEADER_CHANGED" }) do
 		pcall(ev.RegisterEvent, ev, e)
 	end
-	ev:SetScript("OnEvent", function(_, event, unit)
+	ev:SetScript("OnEvent", function(_, event, unit, guid)
 		local m = UNIT[event]
 		if m == "SoloCast" then
 			if unit == "target" then
-				local ok, err = pcall(TU.SoloCast, TU, frames.target, event)
+				local ok, err = pcall(TU.SoloCast, TU, frames.target, event, guid)
 				if not ok and not TU.soloWarned then
 					TU.soloWarned = true
 					TU:Print("cast bar error (please send this): " .. tostring(err))
