@@ -12,6 +12,7 @@ local G = {}
 TM.Gather = G
 
 local KIND_SKILL_LINE = { h = 182, m = 186 } -- Herbalism, Mining
+local KIND_PROF_NAME = { h = "Herbalism", m = "Mining" }
 local KIND_COLOR = { h = { 0.35, 1, 0.35 }, m = { 1, 0.65, 0.25 } }
 local KIND_LABEL = { h = "Herb", m = "Ore" }
 G.KIND_LABEL = KIND_LABEL
@@ -70,19 +71,23 @@ G.skill = {} -- kind -> skill level, nil if you don't have the profession
 
 function G:ReadSkills()
 	wipe(self.skill)
-	if not GetProfessions then return end
+	local names = {}
+	self.profText = "none"
+	if not GetProfessions then self.profText = "no GetProfessions" return end
 	local list = { GetProfessions() }
 	for i = 1, 6 do
 		local idx = list[i]
 		if idx then
-			local ok, _, _, level, _, _, _, line = pcall(GetProfessionInfo, idx)
+			local ok, name, _, level, _, _, _, line = pcall(GetProfessionInfo, idx)
 			if ok then
+				names[#names + 1] = ("%s %s (line %s)"):format(tostring(name), tostring(level), tostring(line))
 				for kind, want in pairs(KIND_SKILL_LINE) do
-					if line == want then self.skill[kind] = level end
+					if line == want or name == KIND_PROF_NAME[kind] then self.skill[kind] = level end
 				end
 			end
 		end
 	end
+	if #names > 0 then self.profText = table.concat(names, "; ") end
 end
 
 -- Should this node type be drawn, given the filters?
@@ -111,20 +116,44 @@ end
 -- World <-> map. Uses the map's corners in world coordinates, so it works for any zone
 -- the game knows the bounds of.
 ---------------------------------------------------------------------------
-local mapInfo = {}
+local mapInfo, mapFail = {}, {}
+local CONTINENT_BY_NAME = { ["Eastern Kingdoms"] = 0, ["Kalimdor"] = 1 }
+G.lastMapProbe = {}
+
+-- The data uses continent 0 (Eastern Kingdoms) and 1 (Kalimdor). If the game reports a
+-- different id, find the continent this map sits in by name.
+local function DataContinent(mapID, cont)
+	if cont == 0 or cont == 1 then return cont end
+	local info, seen = C_Map.GetMapInfo and C_Map.GetMapInfo(mapID), 0
+	while info and seen < 8 do
+		if CONTINENT_BY_NAME[info.name] then return CONTINENT_BY_NAME[info.name] end
+		if not info.parentMapID or info.parentMapID == 0 then break end
+		info = C_Map.GetMapInfo(info.parentMapID)
+		seen = seen + 1
+	end
+	return cont
+end
 
 function G:MapInfo(mapID)
-	if mapInfo[mapID] ~= nil then return mapInfo[mapID] or nil end
-	local info = false
+	if not mapID then return nil end
+	if mapInfo[mapID] then return mapInfo[mapID] end
+	-- Don't remember a failure for long: right after login the map data may not be ready.
+	if mapFail[mapID] and GetTime() - mapFail[mapID] < 5 then return nil end
+	local probe = { api = C_Map.GetWorldPosFromMapPos and true or false }
+	self.lastMapProbe = probe
+	local info
 	if C_Map.GetWorldPosFromMapPos and CreateVector2D then
 		local ok, cont, a = pcall(C_Map.GetWorldPosFromMapPos, mapID, CreateVector2D(0, 0))
 		local ok2, _, c = pcall(C_Map.GetWorldPosFromMapPos, mapID, CreateVector2D(1, 0))
 		local ok3, _, b = pcall(C_Map.GetWorldPosFromMapPos, mapID, CreateVector2D(1, 1))
+		probe.ok, probe.rawCont = ok and ok2 and ok3, cont
+		if not ok then probe.err = tostring(cont) end
 		if ok and ok2 and ok3 and a and b and c then
 			local ax, ay = a:GetXY()
 			local cx, cy = c:GetXY()
 			local bx, by = b:GetXY()
-			info = { cont = cont }
+			probe.corners = ("(0,0)=%.0f,%.0f (1,0)=%.0f,%.0f (1,1)=%.0f,%.0f"):format(ax, ay, cx, cy, bx, by)
+			info = { cont = DataContinent(mapID, cont), rawCont = cont }
 			-- Map x runs along whichever world axis changes from corner (0,0) to (1,0).
 			if math.abs(cx - ax) >= math.abs(cy - ay) then
 				info.xAxis, info.x0, info.dx = 1, ax, cx - ax
@@ -134,11 +163,15 @@ function G:MapInfo(mapID)
 				info.yAxis, info.y0, info.dy = 1, cx, bx - cx
 			end
 			info.wYards, info.hYards = math.abs(info.dx), math.abs(info.dy)
-			if info.wYards < 1 or info.hYards < 1 then info = false end
+			if info.wYards < 1 or info.hYards < 1 then info = nil end
 		end
 	end
-	mapInfo[mapID] = info
-	return info or nil
+	if info then
+		mapInfo[mapID] = info
+	else
+		mapFail[mapID] = GetTime()
+	end
+	return info
 end
 
 -- Distance in yards between two points on the same map.
@@ -149,47 +182,124 @@ function G:Yards(mapID, x1, y1, x2, y2)
 	return math.sqrt(dx * dx + dy * dy)
 end
 
--- The map rectangle overlaps its neighbours (Elwynn's corner is Burning Steppes), so ask
--- the game which map a spawn really belongs to. That map or one inside it (a city) counts.
-local function InZone(mapID, cont, w)
-	if not (C_Map.GetMapPosFromWorldPos and CreateVector2D) then return true end
-	local ok, best = pcall(C_Map.GetMapPosFromWorldPos, cont, CreateVector2D(w[1], w[2]))
-	if not ok or not best then return true end
-	if best == mapID then return true end
-	local seen = 0
-	local info = C_Map.GetMapInfo and C_Map.GetMapInfo(best)
-	while info and info.parentMapID and info.parentMapID ~= 0 and seen < 6 do
-		if info.parentMapID == mapID then return true end
-		info = C_Map.GetMapInfo(info.parentMapID)
+-- Is `id` this map, or a map somewhere inside it (a city in the zone)?
+local function Within(id, mapID)
+	local info, seen = C_Map.GetMapInfo and C_Map.GetMapInfo(id), 0
+	while info and seen < 8 do
+		if id == mapID then return true end
+		id = info.parentMapID
+		if not id or id == 0 then return false end
+		info = C_Map.GetMapInfo(id)
 		seen = seen + 1
 	end
+	return id == mapID
+end
+
+-- The map rectangle overlaps its neighbours (Elwynn's corner is Burning Steppes), so ask
+-- the game which map a spawn really belongs to. Only a clear "it's another zone" rejects it:
+-- no answer, or a bigger map (continent) containing this one, keeps it.
+local function InZone(mapID, rawCont, w)
+	if not (C_Map.GetMapPosFromWorldPos and CreateVector2D) then return true end
+	local ok, best = pcall(C_Map.GetMapPosFromWorldPos, rawCont, CreateVector2D(w[1], w[2]))
+	if not ok or not best or best == mapID then return true end
+	if Within(best, mapID) then return true end -- a city inside this zone
+	if Within(mapID, best) then return true end -- only resolved to the continent
 	return false
 end
 
--- Known spawns inside this map's rectangle: { {d, x, y}, ... }, cached per map.
+-- Known spawns on this map: { {d, x, y}, ... }, cached per map.
 local knownCache = {}
+G.knownStats = {}
 function G:KnownOnMap(mapID)
+	if not mapID then return {} end
 	local list = knownCache[mapID]
 	if list then return list end
-	list = {}
 	local info = self:MapInfo(mapID)
-	if info then
-		for _, d in ipairs(TM.NodeData or {}) do
-			local s = d.spawns
-			for i = 1, #s, 3 do
-				if s[i] == info.cont then
-					local w = { s[i + 1], s[i + 2] }
-					local x = (w[info.xAxis] - info.x0) / info.dx
-					local y = (w[info.yAxis] - info.y0) / info.dy
-					if x >= 0 and x <= 1 and y >= 0 and y <= 1 and InZone(mapID, info.cont, w) then
-						list[#list + 1] = { d = d, x = x, y = y }
-					end
+	if not info then return {} end -- not cached: try again later
+	local rect, zoned = {}, {}
+	local onCont = 0
+	for _, d in ipairs(TM.NodeData or {}) do
+		local s = d.spawns
+		for i = 1, #s, 3 do
+			if s[i] == info.cont then
+				onCont = onCont + 1
+				local w = { s[i + 1], s[i + 2] }
+				local x = (w[info.xAxis] - info.x0) / info.dx
+				local y = (w[info.yAxis] - info.y0) / info.dy
+				if x >= 0 and x <= 1 and y >= 0 and y <= 1 then
+					local p = { d = d, x = x, y = y }
+					rect[#rect + 1] = p
+					if InZone(mapID, info.rawCont, w) then zoned[#zoned + 1] = p end
 				end
 			end
 		end
 	end
+	-- If the zone check threw out everything, it isn't working here: use the rectangle.
+	list = (#zoned > 0 or #rect == 0) and zoned or rect
+	self.knownStats[mapID] = { onCont = onCont, rect = #rect, zoned = #zoned, used = #list }
 	knownCache[mapID] = list
 	return list
+end
+
+-- /tmap nodes: everything that decides whether known nodes show, in a copyable box.
+function G:Report()
+	local mapID = TM.mapID or C_Map.GetBestMapForUnit("player")
+	local out = {}
+	local function L(...) out[#out + 1] = table.concat({ ... }) end
+	local mi = mapID and C_Map.GetMapInfo and C_Map.GetMapInfo(mapID)
+	L("TitanMap ", C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(ADDON, "Version") or "?",
+		"  build ", tostring((select(4, GetBuildInfo()))))
+	L("map ", tostring(mapID), " ", mi and mi.name or "?", " type ", tostring(mi and mi.mapType), " parent ", tostring(mi and mi.parentMapID))
+	local chain, info, seen = {}, mi, 0
+	while info and info.parentMapID and info.parentMapID ~= 0 and seen < 8 do
+		info = C_Map.GetMapInfo(info.parentMapID)
+		if info then chain[#chain + 1] = info.mapID .. " " .. info.name .. " (type " .. tostring(info.mapType) .. ")" end
+		seen = seen + 1
+	end
+	L("parents: ", table.concat(chain, " > "))
+	L("node data: ", tostring(TM.NodeData and #TM.NodeData), " types")
+	mapFail[mapID or 0] = nil
+	local m = self:MapInfo(mapID)
+	local pr = self.lastMapProbe or {}
+	if m then
+		L("bounds OK: game continent ", tostring(m.rawCont), " -> data continent ", tostring(m.cont),
+			", ", ("%.0f x %.0f yd"):format(m.wYards, m.hYards), " axis ", m.xAxis)
+	else
+		L("bounds MISSING: api=", tostring(pr.api), " ok=", tostring(pr.ok), " cont=", tostring(pr.rawCont), " err=", tostring(pr.err))
+	end
+	if pr.corners then L("corners ", pr.corners) end
+	local pos = mapID and C_Map.GetPlayerMapPosition(mapID, "player")
+	if pos and C_Map.GetWorldPosFromMapPos then
+		local px, py = pos:GetXY()
+		local ok, cont, w = pcall(C_Map.GetWorldPosFromMapPos, mapID, pos)
+		L(("you: map %.3f, %.3f"):format(px, py), ok and w and (" world %.0f, %.0f cont %s"):format(w.x or 0, w.y or 0, tostring(cont)) or "")
+		if ok and w and C_Map.GetMapPosFromWorldPos then
+			local ok2, best = pcall(C_Map.GetMapPosFromWorldPos, cont, w)
+			L("game says your spot is map ", tostring(ok2 and best))
+		end
+	end
+	knownCache[mapID or 0] = nil
+	local known = self:KnownOnMap(mapID)
+	local st = self.knownStats[mapID or 0] or {}
+	L("spawns: on continent ", tostring(st.onCont), ", in map rectangle ", tostring(st.rect),
+		", in zone ", tostring(st.zoned), ", used ", tostring(st.used))
+	local per, shown = {}, 0
+	for _, k in ipairs(known) do
+		per[k.d.name] = (per[k.d.name] or 0) + 1
+		if self:WantNode(k.d) then shown = shown + 1 end
+	end
+	local names = {}
+	for n, c in pairs(per) do names[#names + 1] = n .. " " .. c end
+	table.sort(names)
+	L("types here: ", table.concat(names, ", "))
+	local db = TM.db.gather
+	L("skills: herb ", tostring(self.skill.h), ", mining ", tostring(self.skill.m), "  profs: ", self.profText or "?")
+	L("filters: enabled ", tostring(db.enabled), " herbs ", tostring(db.herbs), " ore ", tostring(db.ore),
+		" known ", tostring(db.showKnown), " onlyMine ", tostring(db.onlyMine), " planFilter ", tostring(db.planFilter))
+	L("known shown after filters: ", shown, "  your finds here: ", #self:Found(mapID or 0),
+		"  overlay shown: ", tostring(TM.frame and TM.frame:IsShown()), "  lines: ", tostring(self.layer and self.layer.CreateLine ~= nil))
+	self:Draw()
+	return table.concat(out, "\n")
 end
 
 ---------------------------------------------------------------------------
@@ -554,6 +664,8 @@ function G:Draw()
 		local size = db.pinSize or 12
 		-- Known spawns first (dim, small), your finds on top (bright, item icon).
 		if db.showKnown then
+			-- Map data not ready yet (just logged in): try again in a few seconds.
+			if not knownCache[mapID] then self.retryAt = GetTime() + 5 end
 			for _, k in ipairs(self:KnownOnMap(mapID)) do
 				if self:WantNode(k.d) then
 					n = n + 1
@@ -616,6 +728,10 @@ local ARRIVE_YARDS = 25
 
 -- Runs with the arrow update: advances the route when you reach the next stop.
 function G:Tick(mapID, px, py)
+	if self.retryAt and GetTime() > self.retryAt then
+		self.retryAt = nil
+		self:Draw()
+	end
 	local route = mapID and TM.db.gather.enabled and self:ActiveRoute(mapID)
 	if not route or not px then
 		nextRing:Hide()
