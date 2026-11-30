@@ -27,6 +27,12 @@ They were written against Blizzard's own Forever-branch UI source.
 
 Each addon works on its own, so install only the ones you want.
 
+**Windows: one-click install and update.** [Titan Addon Updater](https://github.com/rogerstech/titan-addon-updater)
+is a small portable app ([download TitanAddonUpdater.exe](https://github.com/rogerstech/titan-addon-updater/releases/latest/download/TitanAddonUpdater.exe)):
+set your AddOns folder once (default `C:\Program Files (x86)\World of Warcraft\_forever_\Interface\AddOns`),
+then click **Update addons** whenever there's a new release. It downloads the latest zip, copies the
+Titan folders in and cleans up after itself.
+
 ## Install
 
 1. Close the game.
