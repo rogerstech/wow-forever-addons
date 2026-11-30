@@ -4,6 +4,7 @@ _G.TitanMap = TM
 
 BINDING_HEADER_TITANMAP = "TitanMap"
 BINDING_NAME_TITANMAP_TOGGLE = "Show / hide map overlay"
+BINDING_NAME_TITANMAP_GATHER = "Open gathering planner"
 
 local DEFAULTS = {
 	shown = true,
@@ -15,6 +16,26 @@ local DEFAULTS = {
 	trackedOnly = true,
 	hideInCombat = false,
 	hideInInstance = false,
+	gather = {
+		enabled = true,
+		herbs = true,
+		ore = true,
+		showKnown = true, -- spawn points from the shipped database
+		showFound = true, -- nodes you gathered yourself
+		onlyMine = true, -- only node types your skill can gather
+		planFilter = false, -- only the active plan's materials
+		showProgress = true, -- plan progress + next stop text on the map
+		routeKnown = false, -- build routes from known spawns too, not just your finds
+		pinSize = 12,
+		knownAlpha = 0.55,
+		mergeYards = 40,
+		found = {}, -- [mapID] = { { n = node name, x, y, c = times gathered, t = last time } }
+		plans = {}, -- { { name, goals = { { item, need } } } }
+		activePlan = 1,
+		routes = {}, -- [mapID] = { { name, plan, pts = { { x, y, k } }, length, nodes, known, made } }
+		log = {}, -- [itemID] = total gathered
+		stats = {},
+	},
 	-- pos = { x, y } centre in UIParent units once moved
 }
 
@@ -90,6 +111,20 @@ SlashCmdList.TITANMAP = function(msg)
 		TM:SetUnlocked(true)
 	elseif cmd == "lock" then
 		TM:SetUnlocked(false)
+	elseif cmd == "gather" or cmd == "plan" or cmd == "farm" then
+		TM:ToggleGatherUI()
+	elseif cmd == "route" then
+		local r, err = TM.Gather:BuildRoute(TM.mapID, { known = TM.db.gather.routeKnown })
+		TM:Print(r and ("Route built: %d stops, %d yards a lap."):format(#r.pts, r.length) or err)
+	elseif cmd == "stop" then
+		TM.Gather:StopRoute()
+	elseif cmd == "nodes" then
+		local g = TM.Gather
+		local found = 0
+		for _, n in pairs(TM.db.gather.found[TM.mapID or 0] or {}) do found = found + 1 end
+		TM:Print(("map %s: %d known spawns, %d of your finds. Skills: herb %s, mining %s. World bounds %s.")
+			:format(tostring(TM.mapID), #g:KnownOnMap(TM.mapID or 0), found, tostring(g.skill.h), tostring(g.skill.m),
+				g:MapInfo(TM.mapID or 0) and "ok" or "MISSING"))
 	elseif cmd == "reset" then
 		TM.db.pos, TM.db.width = nil, DEFAULTS.width
 		TM:ApplyLayout()
@@ -99,5 +134,8 @@ SlashCmdList.TITANMAP = function(msg)
 		TM:Print("/tmap config  - settings")
 		TM:Print("/tmap unlock  - drag to move, mouse wheel to resize; /tmap lock when done")
 		TM:Print("/tmap reset  - back to the middle of the screen")
+		TM:Print("/tmap gather  - gathering planner: plans, progress, routes")
+		TM:Print("/tmap route  - build a route here for the active plan; /tmap stop  - stop following it")
+		TM:Print("/tmap nodes  - what TitanMap knows about nodes on this map")
 	end
 end

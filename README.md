@@ -17,7 +17,7 @@ They were written against Blizzard's own Forever-branch UI source.
 | **TitanChat** | A cleaner, flatter chat window: dark panel, flat tabs with a class-coloured underline, Arial Narrow font, tidy input box, side buttons hidden. Restyles Blizzard's chat, so tabs, whispers and links all work as normal. | `/tchat` |
 | **TitanQuests** | A cleaner quest tracker that replaces Blizzard's. Quests grouped by zone, fold quests or zones away, quest item buttons, and one button (or key) to minimize it. Minimizes itself in dungeons and raids. | `/tquests` |
 | **TitanMeter** | Damage meter (damage, DPS, healing, HPS, damage taken, absorbs, interrupts, dispels, deaths; this fight or overall, with a spell breakdown on hover) and a threat meter for your target, for you and your group. Uses the game's own combat numbers. | `/tmeter` |
-| **TitanMap** | A see-through map of your zone that sits on your screen while you play: your arrow, quest markers and shaded quest areas. Clicks go straight through it. Toggle with a key. | `/tmap` |
+| **TitanMap** | A see-through map of your zone that sits on your screen while you play: your arrow, quest markers and shaded quest areas. Clicks go straight through it. Toggle with a key. Also a gathering helper: herb and ore nodes (known spawn points plus every node you gather), farming plans with progress, and farming routes built from your finds. | `/tmap`, `/tmap gather` |
 | **TitanBags** | All your bags in one window that you can drag anywhere. Hides Blizzard's bag windows. Sort button (tidies your bags), plus sorted views by quality, type, name or item level that don't move anything. Search box, free slots, gold, keyring. | `/tbags` |
 
 ## Download
@@ -184,6 +184,31 @@ and loot under it.
 - **Settings** (`/tmap config`): map opacity and marker opacity (separately), width, only tracked
   quests or all, quest names, quest areas, and hide during combat or in dungeons.
 - In dungeons the game doesn't give addons your position, so there's no arrow there.
+
+### Gathering (herbs and ore)
+
+- **Nodes on the map:** small coloured dots are **known spawn points** (green = herb, orange = ore)
+  from the Classic world database that ships with the addon. **Item icons** are nodes **you** have
+  gathered: every herb or ore you loot is saved at the spot you gathered it, per zone, for all your
+  characters. By default only node types your Herbalism / Mining skill can gather are shown.
+- **Farming plans** (`/tmap gather`, right-click the map icon on the TitanQuests title bar, or a key
+  under Keybindings > AddOns > TitanMap): make a plan, pick materials and how many you want (e.g.
+  Copper Ore 100, Silverleaf 40). Progress counts your bags and bank and shows as bars in the planner
+  and as text in the corner of the map.
+- **Routes:** "Build route here" makes a loop through the nodes for the active plan in the zone you're
+  in: nearby nodes are merged into one stop, the stops are chained and then untangled so the loop
+  doesn't cross itself. By default it uses only nodes you've found; tick "Use known spawns too" for a
+  full route straight away. Follow it on the map: the blue line is the loop, the ring is your next
+  stop, and it moves on when you get there. The planner shows the lap length and roughly how long a
+  lap takes on foot and mounted. One route per plan per zone; rebuilding replaces it.
+- **Filters** (planner or `/tui` > TitanMap): herbs, ore, known spawns, your finds, only what you can
+  gather, only the active plan's materials, icon size, known-spawn opacity, merge distance.
+- `/tmap route` builds a route, `/tmap stop` stops following it, `/tmap nodes` reports what the addon
+  knows about the current map (use this if no known spawns show up).
+- Known spawn points come from 1.12 data; WoW: Forever may have moved some. Your own finds are always
+  where you actually gathered. Skinning has no nodes, so it isn't covered.
+- Node data: generated from the [CMaNGOS Classic database](https://github.com/cmangos/classic-db)
+  (GPL-3.0) by `tools/extract_nodes.py`; see `TitanMap/Data/README.md`.
 
 **Viewport** (in the `/tf` window): shrink the area the game world is drawn in, leaving black space
 at the top, bottom, left or right for your bars and meters. The world is not stretched. Use the four

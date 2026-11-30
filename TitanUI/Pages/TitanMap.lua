@@ -20,6 +20,33 @@ local function Build(p, TM)
 	p:Check("Quest names next to markers", Get("names"), Set("names", Quests))
 	p:Check("Shade quest objective areas", Get("areas"), Set("areas", Quests))
 
+	local g = db.gather
+	local G = TM.Gather
+	local function Nodes() G:Draw() end
+	local function GGet(k) return function() return g[k] end end
+	local function GSet(k) return function(v) g[k] = v; Nodes() end end
+	p:Header("Gathering")
+	p:Check("Herb and ore nodes on the map", GGet("enabled"), GSet("enabled"),
+		"Also records every herb and ore node you gather, at the spot you gathered it.")
+	p:Check("Herbs", GGet("herbs"), GSet("herbs"))
+	p:Check("Ore", GGet("ore"), GSet("ore"))
+	p:Check("Known spawn points (small dots)", GGet("showKnown"), GSet("showKnown"),
+		"Spawn points from the Classic world database that ships with TitanMap.")
+	p:Check("Your finds (item icons)", GGet("showFound"), GSet("showFound"))
+	p:Check("Only nodes my skill can gather", GGet("onlyMine"), GSet("onlyMine"))
+	p:Check("Only the active plan's materials", GGet("planFilter"), GSet("planFilter"))
+	p:Check("Plan progress and next stop on the map", GGet("showProgress"), GSet("showProgress"))
+	p:Check("Routes use known spawns too", GGet("routeKnown"), GSet("routeKnown"),
+		"Off: routes are built only from nodes you have gathered yourself.")
+	p:Slider("Node icon size", 6, 24, 1, GGet("pinSize"), GSet("pinSize"))
+	p:Slider("Known spawn opacity", 0.1, 1, 0.05, GGet("knownAlpha"), GSet("knownAlpha"), P)
+	p:Slider("Route: merge nodes closer than (yards)", 10, 120, 5, GGet("mergeYards"), GSet("mergeYards"))
+	p:Buttons({
+		{ "Gathering planner", function() TM:ToggleGatherUI() end, "Plans, progress and routes (/tmap gather)." },
+		{ "Build route here", function() SlashCmdList.TITANMAP("route") end },
+		{ "Stop route", function() G:StopRoute() end },
+	})
+
 	p:Header("Look")
 	p:Slider("Width", 200, 1600, 10, Get("width"), Set("width", Layout))
 	p:Slider("Map opacity", 0.05, 1, 0.05, Get("mapAlpha"), Set("mapAlpha", Layout), P)
@@ -34,7 +61,7 @@ end
 
 UI:Register({
 	name = "TitanMap", global = "TitanMap",
-	summary = "See-through map of your zone with your arrow and quest markers.",
+	summary = "See-through map of your zone: your arrow, quest markers, herb and ore nodes, farming plans and routes.",
 	ready = function(ns) return ns.db ~= nil end,
 	pages = { { key = "main", label = "TitanMap", build = Build } },
 })

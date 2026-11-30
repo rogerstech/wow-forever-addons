@@ -51,6 +51,7 @@ function TM:CheckMap()
 	if id ~= self.mapID then
 		self.mapID = id
 		self:DrawMap()
+		self.Gather.nextStop = nil
 		self:ApplyLayout()
 		self:UpdateVisibility()
 	end
@@ -138,9 +139,11 @@ local function OnUpdate(_, dt)
 	-- No position inside dungeons; the map still shows.
 	if not pos then
 		arrow:Hide()
+		TM.Gather:Tick(nil)
 		return
 	end
 	local x, y = pos:GetXY()
+	TM.Gather:Tick(TM.mapID, x, y)
 	arrow:ClearAllPoints()
 	arrow:SetPoint("CENTER", pins, "TOPLEFT", x * W, -y * H)
 	arrow:SetRotation(GetPlayerFacing() or 0)
@@ -167,7 +170,10 @@ function TM:ApplyLayout()
 	pins:SetAlpha(db.pinAlpha)
 	if blob then blob:SetAlpha(db.pinAlpha) end
 	self:RefreshQuests()
+	self.Gather:Draw()
 end
+
+function TM:Size() return W, H end
 
 function TM:UpdateVisibility()
 	if not frame then return end
@@ -267,6 +273,7 @@ function TM:SetupMap()
 	arrow:SetSize(26, 26)
 	arrow:Hide()
 	frame:SetScript("OnUpdate", OnUpdate)
+	self.Gather:Setup(pins)
 
 	MakeMover()
 	self:CheckMap()
@@ -285,10 +292,14 @@ function TM:AddTitanQuestsButton()
 		b:SetPoint("RIGHT", TQ.minBtn, "LEFT", -26, 0)
 		b:SetNormalTexture("Interface\\Icons\\INV_Misc_Map02")
 		b:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
-		b:SetScript("OnClick", function() TM:Toggle() end)
+		b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+		b:SetScript("OnClick", function(_, button)
+			if button == "RightButton" then TM:ToggleGatherUI() else TM:Toggle() end
+		end)
 		b:SetScript("OnEnter", function(self)
 			GameTooltip:SetOwner(self, "ANCHOR_LEFT")
 			GameTooltip:AddLine("Show / hide map overlay")
+			GameTooltip:AddLine("Right-click: gathering planner", 0.8, 0.8, 0.8)
 			GameTooltip:Show()
 		end)
 		b:SetScript("OnLeave", function() GameTooltip:Hide() end)

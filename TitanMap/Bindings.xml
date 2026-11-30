@@ -2,4 +2,7 @@
 	<Binding name="TITANMAP_TOGGLE" header="TITANMAP" category="ADDONS">
 		TitanMap:Toggle()
 	</Binding>
+	<Binding name="TITANMAP_GATHER" category="ADDONS">
+		TitanMap:ToggleGatherUI()
+	</Binding>
 </Bindings>

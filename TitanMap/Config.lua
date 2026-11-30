@@ -112,7 +112,7 @@ local function MakeScrollWindow(name, width, contentHeight)
 end
 
 local function Build()
-	frame = MakeScrollWindow("TitanMapConfig", 346, 560)
+	frame = MakeScrollWindow("TitanMapConfig", 346, 600)
 	local c = frame.content
 	local db = TM.db
 	local function Layout() TM:ApplyLayout() end
@@ -152,6 +152,12 @@ local function Build()
 	help:SetPoint("TOPLEFT", 22, -428)
 	help:SetWidth(290)
 	help:SetJustifyH("LEFT")
+	MakeButton(c, "Gathering planner", 150, 18, -500, function() TM:ToggleGatherUI() end)
+	local more = c:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+	more:SetPoint("TOPLEFT", 22, -528)
+	more:SetWidth(290)
+	more:SetJustifyH("LEFT")
+	more:SetText("Herb and ore filters are in the planner and in /tui > TitanMap.")
 	help:SetText("Gold dot = quest in progress, green dot = ready to turn in. Clicks go through the map to the game. Set a toggle key in Options > Keybindings > AddOns > TitanMap, or type /tmap.")
 end
 
