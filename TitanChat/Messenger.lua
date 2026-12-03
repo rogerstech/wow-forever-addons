@@ -900,6 +900,10 @@ local function Button(parent, text, w, h)
 	return b
 end
 
+local function StartMove()
+	if not TC.db.dmLocked then win:StartMoving() end
+end
+
 local function Build()
 	local db = TC.db
 	win = CreateFrame("Frame", "TitanChatMessenger", UIParent, "BackdropTemplate")
@@ -938,7 +942,7 @@ local function Build()
 	sidebar.bg:SetTexture(CHAT_BG)
 	sidebar:EnableMouse(true)
 	sidebar:RegisterForDrag("LeftButton")
-	sidebar:SetScript("OnDragStart", function() win:StartMoving() end)
+	sidebar:SetScript("OnDragStart", StartMove)
 	sidebar:SetScript("OnDragStop", function() win:StopMovingOrSizing(); SavePos(win, "dmPoint") end)
 
 	local title = sidebar:CreateFontString(nil, "OVERLAY", "GameFontNormal")
@@ -991,7 +995,7 @@ local function Build()
 	head:SetHeight(40)
 	head:EnableMouse(true)
 	head:RegisterForDrag("LeftButton")
-	head:SetScript("OnDragStart", function() win:StartMoving() end)
+	head:SetScript("OnDragStart", StartMove)
 	head:SetScript("OnDragStop", function() win:StopMovingOrSizing(); SavePos(win, "dmPoint") end)
 	local hb = head:CreateTexture(nil, "BORDER")
 	hb:SetTexture(CHAT_BG)
@@ -1008,6 +1012,15 @@ local function Build()
 	close:SetScript("OnClick", function() win:Hide() end)
 	local gear = Button(head, "Settings", 76, 22)
 	gear:SetPoint("RIGHT", close, "LEFT", -2, 0)
+	win.lock = Button(head, "Lock", 66, 22)
+	win.lock:SetPoint("RIGHT", gear, "LEFT", -4, 0)
+	win.lock:SetScript("OnClick", function() M:SetLocked(not TC.db.dmLocked) end)
+	win.lock:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+		GameTooltip:AddLine(TC.db.dmLocked and "Unlock: move and resize the window again" or "Lock: stop the window moving or resizing")
+		GameTooltip:Show()
+	end)
+	win.lock:SetScript("OnLeave", function() GameTooltip:Hide() end)
 	gear:SetScript("OnClick", function()
 		if TitanUI and TitanUI.Open then TitanUI:Open("TitanChat") else TC:ToggleWindow() end
 	end)
@@ -1065,20 +1078,48 @@ local function Build()
 	jump:SetScript("OnClick", function() M.scroll = 0; M:RenderMessages() end)
 	jump:Hide()
 
-	-- Resize grip
-	local grip = CreateFrame("Button", nil, win)
-	grip:SetSize(16, 16)
-	grip:SetPoint("BOTTOMRIGHT", -2, 2)
-	grip:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
-	grip:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
-	grip:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
-	grip:SetFrameLevel(win:GetFrameLevel() + 30)
-	grip:SetScript("OnMouseDown", function() win:StartSizing("BOTTOMRIGHT") end)
-	grip:SetScript("OnMouseUp", function()
+	-- Resize from any edge or corner (hidden while locked).
+	local function SizeDone()
 		win:StopMovingOrSizing()
 		TC.db.dmW, TC.db.dmH = math.floor(win:GetWidth()), math.floor(win:GetHeight())
 		SavePos(win, "dmPoint")
-	end)
+	end
+	win.grips = {}
+	local E = 6
+	local GRIPS = {
+		{ "TOPLEFT", E * 2, E * 2 }, { "TOPRIGHT", E * 2, E * 2 }, { "BOTTOMLEFT", E * 2, E * 2 }, { "BOTTOMRIGHT", 16, 16 },
+		{ "TOP" }, { "BOTTOM" }, { "LEFT" }, { "RIGHT" },
+	}
+	for _, g in ipairs(GRIPS) do
+		local point = g[1]
+		local f = CreateFrame("Button", nil, win)
+		f:SetFrameLevel(win:GetFrameLevel() + 30)
+		if g[2] then
+			f:SetSize(g[2], g[3])
+			f:SetPoint(point)
+		elseif point == "TOP" or point == "BOTTOM" then
+			f:SetHeight(E)
+			f:SetPoint(point .. "LEFT", E * 2, 0)
+			f:SetPoint(point .. "RIGHT", -E * 2, 0)
+		else
+			f:SetWidth(E)
+			f:SetPoint("TOP" .. point, 0, -E * 2)
+			f:SetPoint("BOTTOM" .. point, 0, E * 2)
+		end
+		if point == "BOTTOMRIGHT" then
+			f:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
+			f:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
+			f:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
+		else
+			local hl = f:CreateTexture(nil, "HIGHLIGHT")
+			hl:SetAllPoints()
+			hl:SetTexture(CHAT_BG)
+			hl:SetVertexColor(1, 0.82, 0, 0.35)
+		end
+		f:SetScript("OnMouseDown", function() if not TC.db.dmLocked then win:StartSizing(point) end end)
+		f:SetScript("OnMouseUp", SizeDone)
+		table.insert(win.grips, f)
+	end
 
 	win:SetScript("OnSizeChanged", function() Changed() end)
 	win:SetScript("OnShow", function()
@@ -1268,6 +1309,12 @@ function M:UpdateLauncher()
 	end
 end
 
+function M:SetLocked(v)
+	TC.db.dmLocked = v and true or false
+	TC:Print(v and "Messages locked." or "Messages unlocked: drag the top or the left side to move, any edge to resize.")
+	self:Refresh()
+end
+
 -- Settings changed (or the game's chat colour/opacity): re-apply the look.
 function M:Refresh()
 	if not TC.db then return end
@@ -1279,6 +1326,8 @@ function M:Refresh()
 	win.bg:SetVertexColor(r, g, b, a)
 	sidebar.bg:SetVertexColor(r, g, b, math.min(1, a * 0.6))
 	win:SetBackdropBorderColor(0.6, 0.6, 0.6, math.min(1, a + 0.5))
+	for _, g in ipairs(win.grips) do g:SetShown(not TC.db.dmLocked) end
+	win.lock:SetText(TC.db.dmLocked and "Unlock" or "Lock")
 	local face, size = Font()
 	placeholder:SetFont(face, size, "")
 	if input then input:SetFont(face, size, "") end

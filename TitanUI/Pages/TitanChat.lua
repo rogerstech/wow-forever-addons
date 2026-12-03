@@ -17,6 +17,8 @@ local function Build(p, TC)
 		"Conversations on the left, message bubbles on the right. /tchat shows or hides it.")
 	p:Check("Replace Blizzard's chat (needs /reload)", Get("dmReplace"), function(v) db.dmReplace = v; TC:Print("/reload to apply.") end,
 		"Hides Blizzard's chat windows and moves its message box into Messages. Your chat tabs show up as feeds.")
+	p:Check("Lock the window", Get("dmLocked"), Set("dmLocked"),
+		"Stops Messages moving or resizing. Unlocked: drag the top or the left side to move, any edge or corner to resize. Also /tchat lock and /tchat unlock.")
 	p:Check("Show the launcher button", Get("dmLauncher"), Set("dmLauncher"),
 		"Button with your unread count, shown while Messages is hidden. Drag it to move it.")
 	p:Check("Open it when someone whispers you", Get("dmAutoOpen"), Set("dmAutoOpen"))

@@ -21,6 +21,7 @@ local DEFAULTS = {
 	dmSay = true,       -- Say / Yell / emotes get a conversation
 	dmChannels = true,  -- General, Trade etc. get conversations
 	dmClock = "12",     -- "12" or "24"
+	dmLocked = false,   -- Messages can't be moved or resized
 	dmReplace = true,   -- Messages IS the chat window: Blizzard's chat hidden, its box docked in
 	dmGameAlpha = true, -- background opacity = your chat window opacity setting
 	dmAlpha = 0.6,      -- used when dmGameAlpha is off
@@ -389,6 +390,8 @@ SlashCmdList.TITANCHAT = function(msg)
 	msg = strtrim(msg or ""):lower()
 	if msg == "config" or msg == "settings" or msg == "options" then
 		TC:ToggleWindow()
+	elseif msg == "lock" or msg == "unlock" then
+		TC.Messenger:SetLocked(msg == "lock")
 	elseif msg:match("^w%s+") or msg:match("^dm%s+") then
 		TC.Messenger:OpenWhisper(msg:match("^%S+%s+(%S+)"), true)
 	elseif TC.db and TC.db.dm then

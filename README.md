@@ -253,7 +253,8 @@ hides it.
 - **Looks like the game**: background colour and opacity come from your chat window settings, message
   colours from your chat colour settings, text size from your chat font size, and the frame, bubbles,
   buttons and fonts are Blizzard's own art. You can override the opacity and text size in settings.
-- Drag the window by its top or the left side, resize from the bottom-right corner. Closing it shows a small
+- Drag the window by its top or the left side, resize from any edge or corner. **Lock** (button at the top,
+  the TitanUI setting, or `/tchat lock` / `/tchat unlock`) stops it moving or resizing. Closing it shows a small
   button with your unread count; pressing Enter brings the window back. Conversation history is kept per
   character (300 messages each); chat-tab feeds aren't saved. Key bindings: **Show / hide Messages** and
   **Reply to the last whisper** (Options > Keybindings > TitanChat).
