@@ -181,11 +181,12 @@ function TT:SetupCooldowns()
 	bar.empty:SetPoint("LEFT")
 	bar.empty:SetText("Defensive cooldowns: no spells found (/ttools cds)")
 
+	-- Forever has no LEARNED_SPELL_IN_TAB (registering it threw and stopped the bar from ever
+	-- being set up). Events are registered through pcall so one unknown name can't do that again.
 	local ev = CreateFrame("Frame")
-	ev:RegisterEvent("SPELLS_CHANGED")
-	ev:RegisterEvent("LEARNED_SPELL_IN_TAB")
-	ev:RegisterEvent("GROUP_ROSTER_UPDATE")
-	ev:RegisterEvent("PLAYER_ENTERING_WORLD")
+	for _, e in ipairs({ "SPELLS_CHANGED", "LEARNED_SPELL_IN_SKILL_LINE", "GROUP_ROSTER_UPDATE", "PLAYER_ENTERING_WORLD" }) do
+		pcall(ev.RegisterEvent, ev, e)
+	end
 	ev:SetScript("OnEvent", function() TT:UpdateCooldownsEnabled() end)
 	local cd = CreateFrame("Frame")
 	cd:RegisterEvent("SPELL_UPDATE_COOLDOWN")
