@@ -1,6 +1,7 @@
 -- TitanChat: a cleaner, flatter look for Blizzard's chat windows.
 --
--- This restyles the game's own chat frames instead of replacing them. Forever can hand
+-- The Messages window (Messenger.lua) is the DM-style view. This file restyles the
+-- game's own chat frames instead of replacing them. Forever can hand
 -- addons "secret" chat text in combat, which an addon can't read or rewrite, so TitanChat
 -- never touches message text: it only changes art, fonts and layout. Everything chat does
 -- (tabs, whispers, links, history, Edit Mode) keeps working as Blizzard wrote it.
@@ -13,6 +14,17 @@ local DEFAULTS = {
 	outline = false,
 	spacing = 2,        -- extra space between lines
 	hideButtons = true, -- the column of buttons beside chat
+	-- Messages (the DM-style window, Messenger.lua)
+	dm = true,          -- collect conversations + show the launcher
+	dmLauncher = true,  -- small button with the unread count
+	dmAutoOpen = false, -- pop the window open on a new whisper
+	dmSay = true,       -- Say / Yell / emotes get a conversation
+	dmChannels = true,  -- General, Trade etc. get conversations
+	dmClock = "12",     -- "12" or "24"
+	dmFontSize = 13,
+	dmAlpha = 0.94,
+	dmW = 640,
+	dmH = 400,
 }
 
 local FONTS = {
@@ -49,6 +61,15 @@ local function Accent()
 	local c = class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
 	if c then return c.r, c.g, c.b end
 	return 0.2, 0.6, 1
+end
+
+TC.Accent = Accent
+
+function TC:FontFace()
+	local f = FONTS[self.db.font]
+	if f and f.file then return f.file end
+	local face = ChatFontNormal and ChatFontNormal:GetFont()
+	return face or "Fonts\\ARIALN.TTF"
 end
 
 local function Blank(tex)
@@ -185,6 +206,7 @@ function TC:RefreshAll()
 	self:StyleAll()
 	for cf in pairs(styled) do self:Refresh(cf) end
 	for _, n in ipairs(SIDE_BUTTONS) do SetHidden(_G[n], self.db.hideButtons) end
+	if self.Messenger then self.Messenger:Refresh() end
 end
 
 function TC:StyleAll()
@@ -231,7 +253,7 @@ end
 
 local function BuildWindow()
 	win = CreateFrame("Frame", "TitanChatConfig", UIParent, "BasicFrameTemplateWithInset")
-	win:SetSize(300, 300)
+	win:SetSize(300, 420)
 	win:SetPoint("CENTER")
 	win:SetFrameStrata("HIGH")
 	win:SetMovable(true)
@@ -254,7 +276,24 @@ local function BuildWindow()
 			function(v) db.spacing = v end, function(v) return tostring(math.floor(v + 0.5)) end),
 		Check(win, -140, "Outlined text", function() return db.outline end, function(v) db.outline = v end),
 		Check(win, -168, "Hide the buttons beside chat", function() return db.hideButtons end, function(v) db.hideButtons = v end),
+		Check(win, -244, "Messages window (DM style)", function() return db.dm end, function(v) db.dm = v end),
+		Check(win, -272, "Open it when someone whispers you", function() return db.dmAutoOpen end, function(v) db.dmAutoOpen = v end),
+		Check(win, -300, "Show the launcher button", function() return db.dmLauncher end, function(v) db.dmLauncher = v end),
 	}
+
+	win.clockBtn = CreateFrame("Button", nil, win, "UIPanelButtonTemplate")
+	win.clockBtn:SetSize(120, 24)
+	win.clockBtn:SetPoint("TOPLEFT", 24, -334)
+	win.clockBtn:SetScript("OnClick", function()
+		db.dmClock = db.dmClock == "24" and "12" or "24"
+		TC:RefreshAll()
+		TC:RefreshWindow()
+	end)
+	win.openBtn = CreateFrame("Button", nil, win, "UIPanelButtonTemplate")
+	win.openBtn:SetSize(120, 24)
+	win.openBtn:SetPoint("LEFT", win.clockBtn, "RIGHT", 8, 0)
+	win.openBtn:SetText("Open Messages")
+	win.openBtn:SetScript("OnClick", function() TC.Messenger:Open() end)
 
 	win.fontBtn = CreateFrame("Button", nil, win, "UIPanelButtonTemplate")
 	win.fontBtn:SetSize(200, 24)
@@ -266,7 +305,7 @@ local function BuildWindow()
 	end)
 
 	local help = win:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-	help:SetPoint("TOPLEFT", 24, -242)
+	help:SetPoint("TOPLEFT", 24, -370)
 	help:SetWidth(252)
 	help:SetJustifyH("LEFT")
 	help:SetText("Font size, colours and channels stay in Blizzard's chat settings (right-click a tab). Turning TitanChat off fully needs the AddOns list + /reload.")
@@ -279,6 +318,7 @@ function TC:RefreshWindow()
 		if c.SetValue then c:SetValue(c.get()) else c:SetChecked(c.get()) end
 	end
 	win.fontBtn:SetText("Font: " .. FONTS[self.db.font].name)
+	win.clockBtn:SetText(self.db.dmClock == "24" and "Clock: 24-hour" or "Clock: 12-hour")
 	win.refreshing = false
 end
 
@@ -322,6 +362,15 @@ end)
 
 SLASH_TITANCHAT1 = "/tchat"
 SLASH_TITANCHAT2 = "/titanchat"
-SlashCmdList.TITANCHAT = function()
-	TC:ToggleWindow()
+SlashCmdList.TITANCHAT = function(msg)
+	msg = strtrim(msg or ""):lower()
+	if msg == "config" or msg == "settings" or msg == "options" then
+		TC:ToggleWindow()
+	elseif msg:match("^w%s+") or msg:match("^dm%s+") then
+		TC.Messenger:OpenWhisper(msg:match("^%S+%s+(%S+)"), true)
+	elseif TC.db and TC.db.dm then
+		TC.Messenger:Toggle()
+	else
+		TC:ToggleWindow()
+	end
 end

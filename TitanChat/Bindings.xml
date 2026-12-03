@@ -1,0 +1,8 @@
+<Bindings>
+	<Binding name="TITANCHAT_TOGGLE" header="TITANCHAT">
+		TitanChat.Messenger:Toggle()
+	</Binding>
+	<Binding name="TITANCHAT_REPLY">
+		TitanChat.Messenger:Reply()
+	</Binding>
+</Bindings>

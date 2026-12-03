@@ -1,9 +1,11 @@
 ## Interface: 16001
 ## Title: TitanChat
-## Notes: A cleaner, flatter look for the chat window: dark panel, flat tabs with a class-coloured underline, modern font, tidy input box, side buttons hidden.
+## Notes: Messages: a DM-style chat window (conversations on the left, bubbles with timestamps, clickable links), plus a cleaner, flatter look for Blizzard's chat.
 ## Author: Adam Rogers
-## Version: 1.0.0
+## Version: 1.1.0
 ## SavedVariables: TitanChatDB
+## SavedVariablesPerCharacter: TitanChatHistory
 ## IconTexture: Interface\Icons\INV_Letter_15
 
 TitanChat.lua
+Messenger.lua
