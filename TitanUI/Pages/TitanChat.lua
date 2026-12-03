@@ -5,6 +5,7 @@ local P = UI.Percent
 -- Same order as TitanChat's own font list.
 local FONTS = { { 1, "Arial Narrow" }, { 2, "Friz Quadrata" }, { 3, "Game default" } }
 local CLOCK = { { "12", "12-hour (9:41 PM)" }, { "24", "24-hour (21:41)" } }
+local ROLES = { { "tank", "Tank" }, { "healer", "Healer" }, { "dps", "DPS" } }
 local SIZES = { { 0, "Same as chat" }, { 12, "12" }, { 13, "13" }, { 14, "14" }, { 15, "15" }, { 16, "16" }, { 18, "18" } }
 
 local function Build(p, TC)
@@ -34,6 +35,17 @@ local function Build(p, TC)
 	p:Note("Colours come from your chat colour settings, the background from your chat window settings. "
 		.. "Hover a link for its tooltip, click to open it. Click a name to DM them, right-click it for the player menu. "
 		.. "Click a conversation to talk in it; typing /g, /w Name etc. switches conversation too. Right-click a DM to close it.")
+
+	p:Header("Group-finder alerts")
+	p:Check("Alert me when someone asks for my role", Get("dmLFG"), Set("dmLFG"),
+		"Watches channels (Trade, LookingForGroup...), say, yell and guild for messages like 'LF1M tank' or 'need tank'.")
+	p:Choice("My role", ROLES, Get("dmLFGRole"), Set("dmLFGRole"))
+	p:Check("Play a sound", Get("dmLFGSound"), Set("dmLFGSound"))
+	p:Check("Big centre-screen message", Get("dmLFGFlash"), Set("dmLFGFlash"))
+	p:Edit("Extra words that always alert (comma separated)", function() return db.dmLFGWords or "" end,
+		Set("dmLFGWords"), "E.g. dungeon names: deadmines, wailing caverns, sfk")
+	p:Note("Matches collect in an Alerts conversation at the top of Messages: click a name to whisper them, "
+		.. "right-click Alerts to clear it.")
 
 	p:Header("Blizzard chat look (when not replaced)")
 	p:Slider("Background", 0, 1, 0.05, Get("bgAlpha"), Set("bgAlpha"), P)

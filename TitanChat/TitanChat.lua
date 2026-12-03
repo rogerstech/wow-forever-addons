@@ -22,6 +22,11 @@ local DEFAULTS = {
 	dmChannels = true,  -- General, Trade etc. get conversations
 	dmClock = "12",     -- "12" or "24"
 	dmLocked = false,   -- Messages can't be moved or resized
+	dmLFG = true,       -- alert on messages asking for your role
+	dmLFGRole = "tank", -- "tank", "healer" or "dps"
+	dmLFGSound = true,
+	dmLFGFlash = true,  -- big centre-screen message like a raid warning
+	dmLFGWords = "",    -- extra words that always alert, comma separated
 	dmReplace = true,   -- Messages IS the chat window: Blizzard's chat hidden, its box docked in
 	dmGameAlpha = true, -- background opacity = your chat window opacity setting
 	dmAlpha = 0.6,      -- used when dmGameAlpha is off

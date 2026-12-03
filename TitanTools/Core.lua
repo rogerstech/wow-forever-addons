@@ -9,10 +9,15 @@ local DEFAULTS = {
 	vendor = { repair = true, junk = true },
 	quest = { enabled = true },
 	bless = { enabled = true, refresh = 60, solo = false, scale = 1, fallback = 19740, perClass = {} },
+	save = { enabled = true, scale = 1 },            -- healer save buttons (healer = name you picked)
+	cds = { enabled = true, solo = true, flash = true, scale = 1 }, -- defensive cooldown bar
 }
 
 BINDING_HEADER_TITANTOOLS = "TitanTools"
 _G["BINDING_NAME_CLICK TitanToolsBless:LeftButton"] = "Blessing helper: bless the next person"
+_G["BINDING_NAME_CLICK TitanToolsSaveDI:LeftButton"] = "Healer save: Divine Intervention"
+_G["BINDING_NAME_CLICK TitanToolsSaveBOP:LeftButton"] = "Healer save: Blessing of Protection"
+_G["BINDING_NAME_CLICK TitanToolsSaveLOH:LeftButton"] = "Healer save: Lay on Hands"
 
 local function Merge(dst, src)
 	for k, v in pairs(src) do
@@ -162,6 +167,8 @@ function TT:SetUnlocked(on)
 	if self.UpdateReminders then self:UpdateReminders() end
 	if self.UpdateToTUnlocked then self:UpdateToTUnlocked() end
 	if self.UpdateBlessEnabled then self:UpdateBlessEnabled() end
+	if self.UpdateSaveEnabled then self:UpdateSaveEnabled() end
+	if self.UpdateCooldownsEnabled then self:UpdateCooldownsEnabled() end
 	if self.RefreshConfig then self:RefreshConfig() end
 	self:Print(on and "Unlocked. Drag the green boxes, mouse wheel to resize, /ttools lock when done." or "Locked.")
 end
@@ -348,6 +355,8 @@ events:SetScript("OnEvent", function(_, event, arg1)
 		TT:SetupQuests()
 		TT:SetupMail()
 		TT:SetupBlessings()
+		TT:SetupSaves()
+		TT:SetupCooldowns()
 	elseif event == "PLAYER_REGEN_DISABLED" then
 		if TT.unlocked then TT:SetUnlocked(false) end
 	elseif event == "PLAYER_REGEN_ENABLED" then
@@ -368,6 +377,8 @@ SlashCmdList.TITANTOOLS = function(msg)
 		TT:SetUnlocked(false)
 	elseif cmd == "" or cmd == "config" then
 		TT:ToggleConfig()
+	elseif cmd == "healer" or cmd:match("^healer%s") then
+		TT:SetHealer((msg or ""):match("^%s*%S+%s*(.*)$"))
 	elseif cmd == "fury" then
 		TT:FuryReport()
 	else
@@ -375,5 +386,6 @@ SlashCmdList.TITANTOOLS = function(msg)
 		TT:Print("/ttools unlock  - move and resize the reminder and target-of-target frames")
 		TT:Print("/ttools lock  - lock them")
 		TT:Print("/ttools fury  - show what the Righteous Fury check sees")
+		TT:Print("/ttools healer [Name]  - set the healer for the save buttons (no name = your target, auto = automatic)")
 	end
 end

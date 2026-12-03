@@ -1,4 +1,10 @@
 <Bindings>
 	<Binding name="CLICK TitanToolsBless:LeftButton" header="TITANTOOLS">
 	</Binding>
+	<Binding name="CLICK TitanToolsSaveDI:LeftButton">
+	</Binding>
+	<Binding name="CLICK TitanToolsSaveBOP:LeftButton">
+	</Binding>
+	<Binding name="CLICK TitanToolsSaveLOH:LeftButton">
+	</Binding>
 </Bindings>

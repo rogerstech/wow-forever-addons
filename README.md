@@ -5,14 +5,14 @@ They were written against Blizzard's own Forever-branch UI source.
 
 | Addon | What it does | Command |
 |-------|--------------|---------|
-| **TitanUI** | One settings window for all of them: addons (and their pages) in a tree on the left, settings on the right. | `/tui` |
+| **TitanUI** | One settings window for all of them: addons (and their pages) in a tree on the left, settings on the right. Also an **error log**: errors from Titan addons are caught into a report you can copy in one go. | `/tui`, `/tui errors` |
 | **TitanCraft** | A faster crafting window you can move. Sorts recipes that give a skill point to the top, crafts your next skill-up in one click, shows what you can make and what you're missing, a shopping list for N crafts and a Buy missing button at vendors. | `/tcraft` |
 | **TitanUnits** | Modern player and target frames with an animated 3D face portrait, boss frames, class badge, health/mana text, target level/elite tag, target cast bar, your own cast bar (drag it anywhere, any size), your threat on the target and its buffs/debuffs. Plus party and raid frames for tanking: health and mana, range fading, your target outlined, and a red border on anyone who has pulled a mob off you. | `/tunits` |
 | **TitanGear** | One-click gear sets (e.g. Tank and Ret): a small bar, keys, and `/tgear Tank` for macros. | `/tgear` |
 | **TitanFish** | Fishing helper: double-right-click the water to cast, louder splash while you fish, one-click best lure with time left, pole/weapon swap, catch log, and your skill vs the zone. | `/tfish` |
 | **TitanTips** | Better tooltips: item level, which of your professions use an item, how many your other characters hold, class-coloured names and who a unit is targeting. | `/ttips` |
 | **TitanBars** | Bartender-style action bars. Hides the Blizzard bars and their art (gryphons, border, page arrows). Gives you 8 bars you can turn on/off, move, resize, set buttons per row, spacing, opacity and show/hide rules, plus hover-to-bind keys. Also moves/resizes the bag bar and menu buttons and strips their art. Optional cooldown numbers on buttons; icons turn red out of range and strong blue when you're short on mana. Info panel along the top or bottom with coordinates, zone, clock, FPS/latency, gold, durability, bag space and XP, holding the bags and menu buttons. | `/tb` |
-| **TitanTools** | Buff reminder (druid and paladin buffs) and a tank form warning (Bear Form or Righteous Fury), a target-of-target frame for tanking, nameplate aggro colours, auto-repair and junk selling, quest auto-accept and turn-in, an Open All mail button, and a paladin blessing helper (one button or key blesses the next person who needs it). | `/ttools` |
+| **TitanTools** | Buff reminder (druid and paladin buffs) and a tank form warning (Bear Form or Righteous Fury), a target-of-target frame for tanking, nameplate aggro colours, auto-repair and junk selling, quest auto-accept and turn-in, an Open All mail button, a paladin blessing helper (one button or key blesses the next person who needs it), **healer save buttons** (Divine Intervention, Blessing of Protection, Lay on Hands on your healer without targeting them) and a **defensive cooldown bar** for tanks. | `/ttools` |
 | **TitanFrames** | Move and resize the minimap and XP bar (party and raid frames are in TitanUnits), and show map coordinates on the minimap. Viewport (shrink the game world to leave black space for your UI), an optional square, resizable minimap, and hiding the XP / reputation bars. | `/tf` |
 | **TitanChat** | **Messages** replaces the chat window with a DM-style one: your chat tabs, Guild, Party, Raid, Say, channels and one conversation per person you whisper on the left with unread badges; message bubbles with a timestamp on every message; clickable item/spell/quest/player links and web addresses. Uses the game's own chat colours, opacity, fonts and art, and Blizzard's own message box. | `/tchat` |
 | **TitanQuests** | A cleaner quest tracker that replaces Blizzard's. Quests grouped by zone, fold quests or zones away, quest item buttons, and one button (or key) to minimize it. Minimizes itself in dungeons and raids. | `/tquests` |
@@ -262,6 +262,12 @@ hides it.
   keep Blizzard's chat and use Messages as a separate window with its own message box; Blizzard's chat then
   gets TitanChat's flatter look (dark panel, flat tabs, side buttons hidden).
 
+**Group-finder alerts.** When someone in a channel (Trade, LookingForGroup...), say, yell or guild asks for your
+role (e.g. "LF1M tank", "need a tank for SFK"), you get a raid-warning sound, a big message in the middle of the
+screen, and the message lands in an **Alerts** conversation at the top of Messages. Click their name to whisper
+them. Your role (tank, healer or DPS), the sound, the centre message and extra words that always alert (e.g.
+dungeon names) are in TitanUI > TitanChat. Right-click Alerts to clear it.
+
 In combat the game can lock chat text so addons can't read it. Messages still shows those messages, but
 they get a fixed-size bubble and aren't saved, and a whisper from a locked sender goes into a "Locked in
 combat" conversation.
@@ -339,6 +345,13 @@ One window for every Titan addon's settings, so you don't have to remember `/tb`
 - TitanBars pages can't be changed in combat (Blizzard locks action bars then).
 - Each addon's own command still opens its old window, if you prefer it.
 
+**Error log.** When a Titan addon hits an error (or the game blocks something it tried), TitanUI notes it, says
+so in chat once, and keeps it (up to 40, with how many times each happened). `/tui errors` (or TitanUI >
+TitanUI > Error log) opens a report with your client build, character, zone, every Titan addon's version and
+each error with its stack. Click **Select all**, Ctrl+C, and paste it wherever you report bugs. Errors from
+other addons are left alone, and the game's own error popup still works as before. Errors during loading,
+before TitanUI itself has loaded, aren't caught.
+
 ## TitanCraft
 
 Open a profession as usual (spellbook, keybind or the profession button) and TitanCraft's window
@@ -414,6 +427,29 @@ Options > Keybindings > AddOns > TitanTools) to cast it, then click again for th
 anyone with under a minute left. Which blessing each class gets is set in TitanUI > TitanTools (defaults: Might for
 warriors, rogues and hunters; Wisdom for casters; Kings for paladins and druids). Salvation is never cast on you.
 Blizzard only lets the button be prepared out of combat, so in combat it shows "In combat". Move it with `/ttools unlock`.
+
+## Healer save (TitanTools, paladins)
+
+Three buttons that cast **Divine Intervention**, **Blessing of Protection** and **Lay on Hands** on your healer
+without you targeting them (highest rank you know). The healer's name shows above them in class colour; an icon
+turns red when they're out of range and grey when you don't know the spell yet, with the cooldown on each.
+Bind keys in Esc > Options > Keybindings > AddOns > TitanTools (Healer save: ...).
+
+Who counts as the healer: the name you set (target them and type `/ttools healer`, or `/ttools healer Name`, or
+type it in TitanUI > TitanTools), otherwise whoever has the healer role, otherwise the first priest, druid,
+shaman or paladin in the group. `/ttools healer auto` goes back to automatic. Shown while you're in a group.
+Blizzard only lets the buttons change target out of combat, so if the group changes mid-fight they catch up
+when combat ends. Move them with `/ttools unlock`.
+
+## Defensive cooldowns (TitanTools)
+
+A row of your defensive and taunt spells with a cooldown sweep: paladins get Divine Protection, Divine Shield,
+Lay on Hands, Blessing of Protection, Divine Intervention, Blessing of Freedom and Hammer of Justice; warriors
+Shield Wall, Last Stand, Shield Block, Taunt, Mocking Blow, Challenging Shout and Berserker Rage; druids
+Frenzied Regeneration, Barkskin, Growl, Challenging Roar and Enrage. Only spells you know are shown. Grey =
+on cooldown, a flash when it's ready again, a gold glow while its effect is on you. Hover for the spell's
+tooltip. It only shows cooldowns (your action bars do the casting). Settings in TitanUI > TitanTools (show
+while solo, ready flash); move it with `/ttools unlock`.
 
 ## TitanFish
 

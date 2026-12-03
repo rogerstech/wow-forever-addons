@@ -163,6 +163,7 @@ end
 local function Label(c)
 	if c.kind == "group" then return GROUPS[c.key] and GROUPS[c.key].label or c.key end
 	if c.kind == "channel" or c.kind == "feed" then return c.name end
+	if c.kind == "alerts" then return M.RoleLabel() .. " wanted" end
 	if c.kind == "whisper" then return Short(c.target) end
 	if c.kind == "bn" then return BNName(c.target) end
 	return "Locked in combat"
@@ -170,6 +171,7 @@ end
 
 local function Subtitle(c)
 	if c.kind == "feed" then return "Everything your " .. c.name .. " chat tab shows" end
+	if c.kind == "alerts" then return "Messages asking for a " .. M.RoleLabel():lower() .. ". Click a name to whisper them." end
 	if c.kind == "whisper" then return "Direct message" end
 	if c.kind == "bn" then return "Battle.net direct message" end
 	if c.kind == "channel" then return c.chanNum and ("Channel " .. c.chanNum) or "Channel" end
@@ -220,7 +222,7 @@ end
 
 local function Counts(c)
 	-- Say, public channels and chat-tab feeds are too busy to count toward the launcher badge.
-	return c.kind == "whisper" or c.kind == "bn" or c.kind == "locked"
+	return c.kind == "whisper" or c.kind == "bn" or c.kind == "locked" or c.kind == "alerts"
 		or (c.kind == "group" and c.key ~= "say")
 end
 
@@ -331,6 +333,88 @@ local function FeedLine(cf, text, r, g, b)
 	-- Feeds don't collect unread counts: they hold everything, including what you said.
 	if win and win:IsShown() and M.active == c.key and M.scroll > 0 then M.scroll = M.scroll + 1 end
 	Changed()
+end
+
+---------------------------------------------------------------------------
+-- "Tank wanted" alerts: messages in channels, say/yell and guild asking for your role
+---------------------------------------------------------------------------
+local LFG_EVENTS = { CHAT_MSG_CHANNEL = true, CHAT_MSG_SAY = true, CHAT_MSG_YELL = true, CHAT_MSG_GUILD = true }
+local ROLES = {
+	tank = { label = "Tank", words = { "tank", "tanks", "tnk" } },
+	healer = { label = "Healer", words = { "heal", "heals", "healer", "healers", "healz" } },
+	dps = { label = "DPS", words = { "dps", "dd" } },
+}
+local ASKS = { "%f[%w]lf%d*m?%f[%W]", "%f[%w]need%f[%W]", "%f[%w]needs%f[%W]", "looking for", "%f[%w]want%f[%W]",
+	"%f[%w]wtb%f[%W]", "%f[%w]pst%f[%W]" }
+local recentAlert = {}
+
+function M.RoleLabel()
+	local r = ROLES[TC.db.dmLFGRole] or ROLES.tank
+	return r.label
+end
+
+-- Plain lowercase text: colour codes gone, links reduced to their [name].
+local function Plain(text)
+	return (text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|H.-|h(.-)|h", "%1"):gsub("|T.-|t", ""))
+end
+
+local function HasWord(text, w)
+	return text:find("%f[%w]" .. w:gsub("%p", "%%%0") .. "%f[%W]") ~= nil
+end
+
+function M:ScanLFG(event, text, sender, _, _, _, _, _, chanNum, chanBase, _, _, guid)
+	local db = TC.db
+	if not db or not db.dm or not db.dmLFG or not convos then return end
+	if S(text) or S(sender) or not text or not sender then return end
+	if Short(sender) == UnitName("player") then return end
+	local plain = Plain(text)
+	local low = plain:lower()
+	local hit
+	local role = ROLES[db.dmLFGRole] or ROLES.tank
+	for _, w in ipairs(role.words) do
+		if HasWord(low, w) then
+			for _, a in ipairs(ASKS) do
+				if low:find(a) then hit = true; break end
+			end
+		end
+		if hit then break end
+	end
+	if not hit and db.dmLFGWords and db.dmLFGWords ~= "" then
+		for w in db.dmLFGWords:gmatch("[^,]+") do
+			w = strtrim(w):lower()
+			if w ~= "" and low:find(w, 1, true) then hit = true; break end
+		end
+	end
+	if not hit then return end
+	local key = sender .. low
+	local now = GetTime()
+	if recentAlert[key] and now - recentAlert[key] < 60 then return end
+	recentAlert[key] = now
+
+	local where = "Say"
+	if event == "CHAT_MSG_CHANNEL" and not S(chanBase) and chanBase then where = chanBase:match("^(.-)%s+%-%s") or chanBase
+	elseif event == "CHAT_MSG_GUILD" then where = "Guild"
+	elseif event == "CHAT_MSG_YELL" then where = "Yell" end
+	local c = Convo("lfg", { kind = "alerts" })
+	local cls
+	if not S(guid) and type(guid) == "string" and guid ~= "" then
+		local ok, _, englishClass = pcall(GetPlayerInfoByGUID, guid)
+		if ok and type(englishClass) == "string" then cls = englishClass end
+	end
+	local ct = event:match("^CHAT_MSG_(.+)$")
+	if ct == "CHANNEL" and not S(chanNum) and type(chanNum) == "number" then ct = "CHANNEL" .. chanNum end
+	table.insert(c.msgs, { t = time(), from = sender, cls = cls, ct = ct,
+		text = "|cff808080[" .. where .. "]|r " .. Prep(text) })
+	while #c.msgs > 100 do table.remove(c.msgs, 1) end
+	c.last = time()
+	self:Arrived(c, false)
+
+	if db.dmLFGSound then PlaySound(SOUNDKIT and SOUNDKIT.RAID_WARNING or 8959, "Master") end
+	if db.dmLFGFlash and RaidNotice_AddMessage and RaidWarningFrame then
+		local short = #plain > 90 and (plain:sub(1, 87) .. "...") or plain
+		pcall(RaidNotice_AddMessage, RaidWarningFrame, ("%s wanted - %s: %s"):format(role.label, Short(sender), short),
+			ChatTypeInfo and ChatTypeInfo.RAID_WARNING or { r = 1, g = 0.5, b = 0 })
+	end
 end
 
 ---------------------------------------------------------------------------
@@ -704,7 +788,7 @@ function M:RenderMessages()
 	local n = #c.msgs
 	self.scroll = math.max(0, math.min(self.scroll, n - 1))
 	local y, used, i = 6, 0, n - self.scroll
-	local grouped = c.kind == "group" or c.kind == "channel" or c.kind == "locked"
+	local grouped = c.kind == "group" or c.kind == "channel" or c.kind == "locked" or c.kind == "alerts"
 	while i >= 1 and y < height do
 		local m, prev = c.msgs[i], c.msgs[i - 1]
 		local head = grouped and not m.me and not SameSender(m, prev)
@@ -748,6 +832,7 @@ local function ItemClick(self, button)
 	if button == "RightButton" then
 		local c = convos[key]
 		if not c or c.kind == "group" or c.kind == "feed" then return end
+		if c.kind == "alerts" then wipe(c.msgs); c.unread = 0; M:RenderSidebar(); M:RenderMessages(); return end
 		local function Close()
 			convos[key] = nil
 			if M.active == key then M.active = nil end
@@ -805,20 +890,25 @@ local function NewHead()
 end
 
 function M:Entries()
-	local out, feeds, groups, chans, dms = {}, {}, {}, {}, {}
+	local out, feeds, groups, chans, dms, alerts = {}, {}, {}, {}, {}, nil
 	for key, g in pairs(GROUPS) do
 		local c = convos[key]
 		if g.avail() or (c and #c.msgs > 0) then table.insert(groups, key) end
 	end
 	table.sort(groups, function(a, b) return GROUPS[a].order < GROUPS[b].order end)
 	for key, c in pairs(convos) do
-		if c.kind == "feed" then table.insert(feeds, key)
+		if c.kind == "alerts" then alerts = #c.msgs > 0 and key or nil
+		elseif c.kind == "feed" then table.insert(feeds, key)
 		elseif c.kind == "channel" and #c.msgs > 0 then table.insert(chans, key)
 		elseif c.kind == "whisper" or c.kind == "bn" or (c.kind == "locked" and #c.msgs > 0) then table.insert(dms, key) end
 	end
 	table.sort(feeds, function(a, b) return convos[a].order < convos[b].order end)
 	table.sort(chans, function(a, b) return convos[a].name < convos[b].name end)
 	table.sort(dms, function(a, b) return (convos[a].last or 0) > (convos[b].last or 0) end)
+	if alerts then
+		table.insert(out, { head = "Alerts" })
+		table.insert(out, { key = alerts })
+	end
 	if #feeds > 0 then
 		table.insert(out, { head = "Chat tabs" })
 		for _, k in ipairs(feeds) do table.insert(out, { key = k }) end
@@ -1348,6 +1438,7 @@ ev:RegisterEvent("UPDATE_FLOATING_CHAT_WINDOWS")
 for event in pairs(EVENTS) do ev:RegisterEvent(event) end
 ev:SetScript("OnEvent", function(_, event, ...)
 	if EVENTS[event] then
+		if LFG_EVENTS[event] then pcall(M.ScanLFG, M, event, ...) end
 		local ok, err = pcall(M.OnChat, M, event, ...)
 		if not ok and not M.warned then
 			M.warned = true

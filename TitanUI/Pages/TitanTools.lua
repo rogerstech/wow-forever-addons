@@ -65,11 +65,34 @@ local function Build(p, TT)
 		p:Note("Salvation is never cast on you. Bind a key: Esc > Options > Keybindings > AddOns > TitanTools.")
 	end
 
+	p:Header("Healer save (paladin)")
+	if db.save then
+		p:Check("Show the healer save buttons (in a group)", function() return db.save.enabled end,
+			function(v) db.save.enabled = v; if TT.UpdateSaveEnabled then TT:UpdateSaveEnabled() end end,
+			"Divine Intervention, Blessing of Protection and Lay on Hands on your healer, without targeting them.")
+		p:Edit("Your healer (blank = automatic)", function() return db.save.healer or "" end,
+			function(v) v = strtrim(v or ""); db.save.healer = v ~= "" and v or nil; if TT.UpdateSaveTarget then TT:UpdateSaveTarget() end end,
+			"Automatic picks the group's healer role, then a priest, druid, shaman or paladin. Or target them and type /ttools healer.")
+		p:Note("Bind keys: Esc > Options > Keybindings > AddOns > TitanTools (Healer save: ...). "
+			.. "Who the buttons cast on is set between fights; red icon = healer out of range.")
+	end
+
+	p:Header("Defensive cooldowns")
+	if db.cds then
+		p:Check("Show the defensive cooldown bar", function() return db.cds.enabled end,
+			function(v) db.cds.enabled = v; if TT.UpdateCooldownsEnabled then TT:UpdateCooldownsEnabled() end end,
+			"Your defensives and taunts with a cooldown sweep. Grey = on cooldown, gold glow = active on you.")
+		p:Check("Show it while solo too", function() return db.cds.solo end,
+			function(v) db.cds.solo = v; if TT.UpdateCooldownsEnabled then TT:UpdateCooldownsEnabled() end end)
+		p:Check("Flash when a cooldown is ready", function() return db.cds.flash end,
+			function(v) db.cds.flash = v end)
+	end
+
 	p:Header("Move")
 	p:Buttons({
 		{ function() return TT.unlocked and "Lock frames" or "Unlock frames" end,
 			function() TT:SetUnlocked(not TT.unlocked) end,
-			"Unlocked: drag the green boxes (reminder, target of target), mouse wheel to resize, right-click to reset." },
+			"Unlocked: drag the green boxes (reminder, target of target, blessing helper, healer save, cooldowns), mouse wheel to resize, right-click to reset." },
 	})
 end
 

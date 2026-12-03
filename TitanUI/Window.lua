@@ -386,6 +386,10 @@ SlashCmdList.TITANUI = function(msg)
 	end
 	-- /tui bars, /tui titanbars ...: jump straight to an addon.
 	local want = msg:lower()
+	if want == "errors" or want == "error" or want == "bugs" then
+		UI:ShowErrors()
+		return
+	end
 	for _, def in ipairs(UI.addons) do
 		local n = def.name:lower()
 		if n == want or n == "titan" .. want then
@@ -393,7 +397,7 @@ SlashCmdList.TITANUI = function(msg)
 			return
 		end
 	end
-	UI:Print("/tui opens the settings window. /tui <addon> (e.g. /tui bars) jumps to one addon.")
+	UI:Print("/tui opens the settings window. /tui <addon> (e.g. /tui bars) jumps to one addon. /tui errors shows the error log.")
 end
 
 local ev = CreateFrame("Frame")
