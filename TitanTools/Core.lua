@@ -30,6 +30,48 @@ local function Merge(dst, src)
 	end
 end
 
+-- Spells you actually know, read from your spellbook (the same scan TitanBars' rank-up uses,
+-- which works on Forever). name -> spellID of the highest rank. Looking spells up by name
+-- means we don't depend on Forever using the Classic spell IDs.
+local function ScanSpellbook()
+	local map = {}
+	if not (C_SpellBook and C_SpellBook.GetNumSpellBookSkillLines and Enum and Enum.SpellBookSpellBank) then return map end
+	local bank = Enum.SpellBookSpellBank.Player
+	for line = 1, C_SpellBook.GetNumSpellBookSkillLines() do
+		local info = C_SpellBook.GetSpellBookSkillLineInfo(line)
+		if info then
+			for i = info.itemIndexOffset + 1, info.itemIndexOffset + info.numSpellBookItems do
+				local item = C_SpellBook.GetSpellBookItemInfo(i, bank)
+				if item and item.itemType == Enum.SpellBookItemType.Spell and item.spellID and item.name
+					and not (C_SpellBook.IsSpellBookItemLowRank and C_SpellBook.IsSpellBookItemLowRank(i, bank)) then
+					map[item.name] = item.spellID
+				end
+			end
+		end
+	end
+	return map
+end
+
+local function KnownID(id)
+	if C_SpellBook and C_SpellBook.IsSpellKnown then
+		local ok, k = pcall(C_SpellBook.IsSpellKnown, id)
+		if ok and k then return true end
+	end
+	if IsPlayerSpell and IsPlayerSpell(id) then return true end
+	return IsSpellKnown and IsSpellKnown(id) or false
+end
+
+-- The spell ID to use for a spell you know: by name from the spellbook first, then the listed
+-- IDs (highest first). nil if you don't know it. Not cached: it runs on spellbook/group
+-- changes only, and a fresh scan can't be stale.
+function TT.KnownSpell(name, ids)
+	local map = ScanSpellbook()
+	if name and map[name] then return map[name] end
+	for i = #(ids or {}), 1, -1 do
+		if KnownID(ids[i]) then return ids[i] end
+	end
+end
+
 -- Gold amount with coin icons. Forever has no GetCoinTextureString; GetMoneyString
 -- (used by the repair message, which works in game) is the safe first choice.
 function TT.Money(copper)
@@ -381,11 +423,14 @@ SlashCmdList.TITANTOOLS = function(msg)
 		TT:SetHealer((msg or ""):match("^%s*%S+%s*(.*)$"))
 	elseif cmd == "fury" then
 		TT:FuryReport()
+	elseif cmd == "cds" then
+		TT:CooldownsReport()
 	else
 		TT:Print("/ttools  - settings window")
 		TT:Print("/ttools unlock  - move and resize the reminder and target-of-target frames")
 		TT:Print("/ttools lock  - lock them")
 		TT:Print("/ttools fury  - show what the Righteous Fury check sees")
+		TT:Print("/ttools cds  - show which defensive spells the cooldown bar found")
 		TT:Print("/ttools healer [Name]  - set the healer for the save buttons (no name = your target, auto = automatic)")
 	end
 end

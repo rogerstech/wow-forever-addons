@@ -25,16 +25,9 @@ local healerUnit
 
 local function Secret(v) return issecretvalue and issecretvalue(v) or false end
 
-local function Known(id)
-	if C_SpellBook and C_SpellBook.IsSpellKnown and C_SpellBook.IsSpellKnown(id) then return true end
-	return IsPlayerSpell and IsPlayerSpell(id) or false
-end
-
--- Highest rank of a save you know, or nil.
+-- Highest rank of a save you know (by name from your spellbook, then by ID), or nil.
 local function Best(save)
-	for i = #save.ids, 1, -1 do
-		if Known(save.ids[i]) then return save.ids[i] end
-	end
+	return TT.KnownSpell(save.label, save.ids)
 end
 
 local function Units()

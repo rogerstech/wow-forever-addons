@@ -7,33 +7,37 @@
 -- are shown, so the same list works at any level.
 local ADDON, TT = ...
 
--- Per class: each entry lists every rank's spell ID, lowest first.
+-- Per class: the spell's name (looked up in your spellbook) and every rank's Classic spell ID
+-- as a fallback, lowest first.
 TT.DEFENSIVES = {
 	PALADIN = {
-		{ 498, 5573 },            -- Divine Protection
-		{ 642, 1020 },            -- Divine Shield
-		{ 633, 2800, 10310 },     -- Lay on Hands
-		{ 1022, 5599, 10278 },    -- Blessing of Protection
-		{ 19752 },                -- Divine Intervention
-		{ 1044 },                 -- Blessing of Freedom
-		{ 853, 5588, 5589, 10308 }, -- Hammer of Justice
-		{ 31789 }, { 62124 },     -- Righteous Defense / Hand of Reckoning, if Forever has them
+		{ "Divine Protection", 498, 5573 },
+		{ "Divine Shield", 642, 1020 },
+		{ "Lay on Hands", 633, 2800, 10310 },
+		{ "Blessing of Protection", 1022, 5599, 10278 },
+		{ "Hand of Protection", 1022 },
+		{ "Divine Intervention", 19752 },
+		{ "Blessing of Freedom", 1044 },
+		{ "Hand of Freedom", 1044 },
+		{ "Hammer of Justice", 853, 5588, 5589, 10308 },
+		{ "Righteous Defense", 31789 },
+		{ "Hand of Reckoning", 62124 },
 	},
 	WARRIOR = {
-		{ 871 },                  -- Shield Wall
-		{ 12975 },                -- Last Stand
-		{ 2565 },                 -- Shield Block
-		{ 355 },                  -- Taunt
-		{ 694, 7400, 7402, 20559, 20560 }, -- Mocking Blow
-		{ 1161 },                 -- Challenging Shout
-		{ 18499 },                -- Berserker Rage
+		{ "Shield Wall", 871 },
+		{ "Last Stand", 12975 },
+		{ "Shield Block", 2565 },
+		{ "Taunt", 355 },
+		{ "Mocking Blow", 694, 7400, 7402, 20559, 20560 },
+		{ "Challenging Shout", 1161 },
+		{ "Berserker Rage", 18499 },
 	},
 	DRUID = {
-		{ 22842, 22895, 22896 },  -- Frenzied Regeneration
-		{ 22812 },                -- Barkskin
-		{ 6795 },                 -- Growl
-		{ 5209 },                 -- Challenging Roar
-		{ 5229 },                 -- Enrage
+		{ "Frenzied Regeneration", 22842, 22895, 22896 },
+		{ "Barkskin", 22812 },
+		{ "Growl", 6795 },
+		{ "Challenging Roar", 5209 },
+		{ "Enrage", 5229 },
 	},
 }
 
@@ -43,15 +47,12 @@ local SIZE = 34
 
 local function Secret(v) return issecretvalue and issecretvalue(v) or false end
 
-local function Known(id)
-	if C_SpellBook and C_SpellBook.IsSpellKnown and C_SpellBook.IsSpellKnown(id) then return true end
-	return IsPlayerSpell and IsPlayerSpell(id) or false
-end
-
-local function Best(ids)
-	for i = #ids, 1, -1 do
-		if Known(ids[i]) then return ids[i] end
-	end
+-- entry = { name, id1, id2, ... } -> (spellID you know or nil, list of IDs for the aura check)
+local function Best(entry)
+	local ids = { unpack(entry, 2) }
+	local id = TT.KnownSpell(entry[1], ids)
+	if id then table.insert(ids, id) end
+	return id, ids
 end
 
 -- Is the spell's effect on you (any rank)? nil = can't tell.
@@ -114,9 +115,11 @@ function TT:LayoutCooldowns()
 	local _, class = UnitClass("player")
 	local list = TT.DEFENSIVES[class] or {}
 	local n = 0
-	for _, ids in ipairs(list) do
-		local id = Best(ids)
-		if id then
+	local seen = {}
+	for _, entry in ipairs(list) do
+		local id, ids = Best(entry)
+		if id and not seen[id] then   -- "Blessing of Protection" / "Hand of Protection" can be the same spell
+			seen[id] = true
 			n = n + 1
 			local f = icons[n] or NewIcon(n)
 			f.id, f.ids = id, ids
@@ -129,7 +132,8 @@ function TT:LayoutCooldowns()
 	for i = n + 1, #icons do icons[i]:Hide(); icons[i].id = nil end
 	bar.count = n
 	bar:SetSize(math.max(1, n) * (SIZE + 4) - 4, SIZE)
-	bar.empty:SetShown(n == 0 and TT.unlocked)
+	-- Never an invisible bar: if no spell was found, say so (it explains itself with /ttools cds).
+	bar.empty:SetShown(n == 0)
 	self:UpdateCooldowns()
 end
 
@@ -175,7 +179,7 @@ function TT:SetupCooldowns()
 	bar:SetSize(SIZE, SIZE)
 	bar.empty = bar:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
 	bar.empty:SetPoint("LEFT")
-	bar.empty:SetText("Defensive cooldowns")
+	bar.empty:SetText("Defensive cooldowns: no spells found (/ttools cds)")
 
 	local ev = CreateFrame("Frame")
 	ev:RegisterEvent("SPELLS_CHANGED")
@@ -191,4 +195,23 @@ function TT:SetupCooldowns()
 
 	self:RegisterMovable(bar, "cds", "Defensive cooldowns", { "CENTER", UIParent, "CENTER", 0, -140 })
 	self:UpdateCooldownsEnabled()
+end
+
+-- /ttools cds: what the bar found, so a missing bar can be explained.
+function TT:CooldownsReport()
+	local _, class = UnitClass("player")
+	local list = TT.DEFENSIVES[class]
+	if not list then self:Print("The defensive cooldown bar has no spell list for your class."); return end
+	local cfg = self.db.cds
+	self:Print(("Defensive cooldowns: %s, solo %s, bar %s, %d spell(s) on it."):format(
+		cfg.enabled and "on" or "OFF", cfg.solo and "yes" or "no",
+		bar and (bar:IsShown() and "shown" or "hidden") or "not created", bar and bar.count or 0))
+	for _, entry in ipairs(list) do
+		local id = Best(entry)
+		self:Print(("  %s: %s"):format(entry[1], id and ("found (spell " .. id .. ")") or "not known"))
+	end
+	if bar and bar:IsShown() then
+		local x, y = bar:GetCenter()
+		self:Print(("  Bar centre at %d, %d. /ttools unlock shows it as a green box you can drag."):format(x or 0, y or 0))
+	end
 end

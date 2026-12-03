@@ -451,6 +451,9 @@ on cooldown, a flash when it's ready again, a gold glow while its effect is on y
 tooltip. It only shows cooldowns (your action bars do the casting). Settings in TitanUI > TitanTools (show
 while solo, ready flash); move it with `/ttools unlock`.
 
+Spells are found by name in your spellbook, so it works with Forever's own spell IDs. If the bar finds none it
+says so on screen. `/ttools cds` lists every spell it looked for and whether you know it.
+
 ## TitanFish
 
 Equip a fishing pole and the TitanFish window appears (or `/tfish` any time).
