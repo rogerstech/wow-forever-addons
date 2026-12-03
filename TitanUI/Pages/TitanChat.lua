@@ -5,6 +5,7 @@ local P = UI.Percent
 -- Same order as TitanChat's own font list.
 local FONTS = { { 1, "Arial Narrow" }, { 2, "Friz Quadrata" }, { 3, "Game default" } }
 local CLOCK = { { "12", "12-hour (9:41 PM)" }, { "24", "24-hour (21:41)" } }
+local SIZES = { { 0, "Same as chat" }, { 12, "12" }, { 13, "13" }, { 14, "14" }, { 15, "15" }, { 16, "16" }, { 18, "18" } }
 
 local function Build(p, TC)
 	local db = TC.db
@@ -13,21 +14,26 @@ local function Build(p, TC)
 
 	p:Header("Messages window")
 	p:Check("Messages window (DM style)", Get("dm"), Set("dm"),
-		"Conversations on the left, message bubbles on the right. /tchat opens it.")
+		"Conversations on the left, message bubbles on the right. /tchat shows or hides it.")
+	p:Check("Replace Blizzard's chat (needs /reload)", Get("dmReplace"), function(v) db.dmReplace = v; TC:Print("/reload to apply.") end,
+		"Hides Blizzard's chat windows and moves its message box into Messages. Your chat tabs show up as feeds.")
 	p:Check("Show the launcher button", Get("dmLauncher"), Set("dmLauncher"),
-		"Small button with your unread count. Drag it to move it.")
+		"Button with your unread count, shown while Messages is hidden. Drag it to move it.")
 	p:Check("Open it when someone whispers you", Get("dmAutoOpen"), Set("dmAutoOpen"))
 	p:Check("Say, yell and emotes", Get("dmSay"), Set("dmSay"), "Give Say its own conversation.")
 	p:Check("Public channels (General, Trade...)", Get("dmChannels"), Set("dmChannels"))
 	p:Choice("Timestamps", CLOCK, Get("dmClock"), Set("dmClock"))
-	p:Slider("Text size", 10, 18, 1, Get("dmFontSize"), Set("dmFontSize"))
-	p:Slider("Window background", 0.3, 1, 0.05, Get("dmAlpha"), Set("dmAlpha"), P)
-	p:Buttons({ { "Open Messages", function() TC.Messenger:Open() end } })
-	p:Note("Hover a link for its tooltip, click to open it, Shift-click an item to paste it into the message box. "
-		.. "Click a name to DM them, right-click it for the player menu. Right-click a DM to close it. "
-		.. "In the box: /w Name, /r, /g, /p, /raid, /s, /y work; other slash commands go to Blizzard's chat box.")
+	p:Choice("Text size", SIZES, Get("dmFontSize"), Set("dmFontSize"))
+	p:Check("Background opacity from the game", Get("dmGameAlpha"), Set("dmGameAlpha"),
+		"Uses your chat window's background colour and opacity (Blizzard chat settings).")
+	p:Slider("Own background opacity", 0.1, 1, 0.05, Get("dmAlpha"), Set("dmAlpha"), P,
+		"Used when 'Background opacity from the game' is off.")
+	p:Buttons({ { "Show Messages", function() TC.Messenger:Open() end } })
+	p:Note("Colours come from your chat colour settings, the background from your chat window settings. "
+		.. "Hover a link for its tooltip, click to open it. Click a name to DM them, right-click it for the player menu. "
+		.. "Click a conversation to talk in it; typing /g, /w Name etc. switches conversation too. Right-click a DM to close it.")
 
-	p:Header("Blizzard chat look")
+	p:Header("Blizzard chat look (when not replaced)")
 	p:Slider("Background", 0, 1, 0.05, Get("bgAlpha"), Set("bgAlpha"), P)
 	p:Slider("Line spacing", 0, 8, 1, Get("spacing"), Set("spacing"))
 	p:Choice("Font", FONTS, Get("font"), Set("font"))

@@ -21,8 +21,10 @@ local DEFAULTS = {
 	dmSay = true,       -- Say / Yell / emotes get a conversation
 	dmChannels = true,  -- General, Trade etc. get conversations
 	dmClock = "12",     -- "12" or "24"
-	dmFontSize = 13,
-	dmAlpha = 0.94,
+	dmReplace = true,   -- Messages IS the chat window: Blizzard's chat hidden, its box docked in
+	dmGameAlpha = true, -- background opacity = your chat window opacity setting
+	dmAlpha = 0.6,      -- used when dmGameAlpha is off
+	dmFontSize = 0,     -- 0 = your chat font size
 	dmW = 640,
 	dmH = 400,
 }
@@ -64,6 +66,14 @@ local function Accent()
 end
 
 TC.Accent = Accent
+
+-- Whether Messages replaces Blizzard's chat this session (fixed at login; changing it needs /reload).
+function TC:Replacing()
+	if self.replacingNow == nil then
+		self.replacingNow = (self.db and self.db.dm and self.db.dmReplace) and true or false
+	end
+	return self.replacingNow
+end
 
 function TC:FontFace()
 	local f = FONTS[self.db.font]
@@ -134,6 +144,8 @@ local function SetHidden(f, hide)
 	end
 end
 
+TC.SetHidden = SetHidden
+
 local function Style(cf)
 	if not cf or styled[cf] then return end
 	local name = cf:GetName()
@@ -203,6 +215,11 @@ function TC:Refresh(cf)
 end
 
 function TC:RefreshAll()
+	-- As the chat window, Messages hides Blizzard's chat, so there's nothing to restyle.
+	if self:Replacing() then
+		if self.Messenger then self.Messenger:Refresh() end
+		return
+	end
 	self:StyleAll()
 	for cf in pairs(styled) do self:Refresh(cf) end
 	for _, n in ipairs(SIDE_BUTTONS) do SetHidden(_G[n], self.db.hideButtons) end
@@ -253,7 +270,7 @@ end
 
 local function BuildWindow()
 	win = CreateFrame("Frame", "TitanChatConfig", UIParent, "BasicFrameTemplateWithInset")
-	win:SetSize(300, 420)
+	win:SetSize(300, 470)
 	win:SetPoint("CENTER")
 	win:SetFrameStrata("HIGH")
 	win:SetMovable(true)
@@ -277,6 +294,7 @@ local function BuildWindow()
 		Check(win, -140, "Outlined text", function() return db.outline end, function(v) db.outline = v end),
 		Check(win, -168, "Hide the buttons beside chat", function() return db.hideButtons end, function(v) db.hideButtons = v end),
 		Check(win, -244, "Messages window (DM style)", function() return db.dm end, function(v) db.dm = v end),
+		Check(win, -380, "Messages replaces Blizzard chat (/reload)", function() return db.dmReplace end, function(v) db.dmReplace = v; TC:Print("/reload to apply.") end),
 		Check(win, -272, "Open it when someone whispers you", function() return db.dmAutoOpen end, function(v) db.dmAutoOpen = v end),
 		Check(win, -300, "Show the launcher button", function() return db.dmLauncher end, function(v) db.dmLauncher = v end),
 	}
@@ -305,7 +323,7 @@ local function BuildWindow()
 	end)
 
 	local help = win:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-	help:SetPoint("TOPLEFT", 24, -370)
+	help:SetPoint("TOPLEFT", 24, -412)
 	help:SetWidth(252)
 	help:SetJustifyH("LEFT")
 	help:SetText("Font size, colours and channels stay in Blizzard's chat settings (right-click a tab). Turning TitanChat off fully needs the AddOns list + /reload.")
@@ -346,6 +364,11 @@ ev:SetScript("OnEvent", function(_, event, arg1)
 			if TitanChatDB[k] == nil then TitanChatDB[k] = v end
 		end
 		if not FONTS[TitanChatDB.font] then TitanChatDB.font = 1 end
+		-- 1.2.0: text size follows the game's chat size unless you pick one.
+		if (TitanChatDB.dmVersion or 1) < 2 then
+			TitanChatDB.dmFontSize = 0
+			TitanChatDB.dmVersion = 2
+		end
 		TC.db = TitanChatDB
 	elseif event == "PLAYER_LOGIN" then
 		TC.ready = true

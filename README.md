@@ -14,7 +14,7 @@ They were written against Blizzard's own Forever-branch UI source.
 | **TitanBars** | Bartender-style action bars. Hides the Blizzard bars and their art (gryphons, border, page arrows). Gives you 8 bars you can turn on/off, move, resize, set buttons per row, spacing, opacity and show/hide rules, plus hover-to-bind keys. Also moves/resizes the bag bar and menu buttons and strips their art. Optional cooldown numbers on buttons; icons turn red out of range and strong blue when you're short on mana. Info panel along the top or bottom with coordinates, zone, clock, FPS/latency, gold, durability, bag space and XP, holding the bags and menu buttons. | `/tb` |
 | **TitanTools** | Buff reminder (druid and paladin buffs) and a tank form warning (Bear Form or Righteous Fury), a target-of-target frame for tanking, nameplate aggro colours, auto-repair and junk selling, quest auto-accept and turn-in, an Open All mail button, and a paladin blessing helper (one button or key blesses the next person who needs it). | `/ttools` |
 | **TitanFrames** | Move and resize the minimap and XP bar (party and raid frames are in TitanUnits), and show map coordinates on the minimap. Viewport (shrink the game world to leave black space for your UI), an optional square, resizable minimap, and hiding the XP / reputation bars. | `/tf` |
-| **TitanChat** | **Messages**: a DM-style chat window. Conversations on the left (Guild, Party, Raid, Say, channels, one per person you whisper) with unread badges, message bubbles with a timestamp on every message, clickable item/spell/quest/player links and web addresses. Plus a cleaner, flatter look for Blizzard's chat. | `/tchat` |
+| **TitanChat** | **Messages** replaces the chat window with a DM-style one: your chat tabs, Guild, Party, Raid, Say, channels and one conversation per person you whisper on the left with unread badges; message bubbles with a timestamp on every message; clickable item/spell/quest/player links and web addresses. Uses the game's own chat colours, opacity, fonts and art, and Blizzard's own message box. | `/tchat` |
 | **TitanQuests** | A cleaner quest tracker that replaces Blizzard's. Quests grouped by zone, fold quests or zones away, quest item buttons, and one button (or key) to minimize it. Minimizes itself in dungeons and raids. | `/tquests` |
 | **TitanMeter** | Damage meter (damage, DPS, healing, HPS, damage taken, absorbs, interrupts, dispels, deaths; this fight or overall, with a spell breakdown on hover) and a threat meter for your target, for you and your group. Uses the game's own combat numbers. | `/tmeter` |
 | **TitanMap** | A see-through map of your zone that sits on your screen while you play: your arrow, quest markers and shaded quest areas. Clicks go straight through it. Toggle with a key. Also a gathering helper: herb and ore nodes (known spawn points plus every node you gather), farming plans with progress, and farming routes built from your finds. | `/tmap`, `/tmap gather` |
@@ -233,35 +233,37 @@ can drag the dial anywhere (right-click it to put it back); it follows the minim
 
 ## TitanChat
 
-**Messages** (`/tchat`, or the letter button above chat) is a DM-style chat window, like Discord or iMessage:
+**Messages** replaces Blizzard's chat window with a DM-style one, like Discord or iMessage. `/tchat` shows or
+hides it.
 
-- **Conversations on the left**: Guild, Officer, Party, Raid, Instance, Say, public channels (General, Trade...)
-  and one conversation per person you whisper (Battle.net whispers too), newest first. Red badges show unread
-  messages; the launcher button shows the total for whispers and group chat. Right-click a DM to close it.
-  **+ New message** starts a DM.
-- **Bubbles on the right**: yours on the right in your class colour, theirs on the left. Every message has a
-  timestamp (12- or 24-hour; older ones show the day or date). In group chats the sender's name shows in
-  class colour; yells are red, raid warnings orange, emotes a centred line.
-- **Links work**: hover an item, spell or quest for its tooltip, click to open it, Shift-click an item in your
-  bags to paste it into the message box. Click a name to DM that person, right-click it for the usual player
-  menu. Web addresses are clickable and open a box to copy them.
-- **The message box** sends to the conversation you're in. `/w Name text`, `/r`, `/g`, `/p`, `/raid`, `/s` and
-  `/y` work there too; any other slash command is handed to Blizzard's chat box (press Enter to run it).
-  Up/Down arrows bring back what you typed.
-- Drag the window by its top or the left side, resize from the bottom-right corner. History is kept per
-  character (300 messages per conversation). Key bindings: **Open / close Messages** and **Reply to the last
-  whisper** (Options > Keybindings > TitanChat).
-- Settings: `/tchat config` or TitanUI > TitanChat: turn the window and launcher on/off, open on a new whisper,
-  Say and public channels on/off, clock, text size, background.
+- **Left side**: your Blizzard **chat tabs** (General, Loot, whatever you've set up) as feeds that show
+  everything that tab would (system messages, loot, addon messages); then Guild, Officer, Party, Raid,
+  Instance, Say and public channels (General, Trade...); then **direct messages**, one per person you whisper
+  (Battle.net whispers too), newest first. Red badges count unread messages. Right-click a DM to close it.
+  **New message** starts a DM.
+- **Right side**: message bubbles, yours on the right. Every message has a **timestamp** (12- or 24-hour;
+  older ones show the day or date). In group chats the sender's name shows in class colour; emotes are a
+  centred line.
+- **Links**: hover an item, spell or quest for its tooltip, click to open it, Shift-click to paste it into
+  the message box. Click a name to DM that person, right-click it for the usual player menu. Web addresses
+  are clickable and open a box to copy them.
+- **Typing** uses Blizzard's own message box, moved into the window, so everything works as before: Enter,
+  `/cast`, `/r`, tab-complete, channel switching. Clicking a conversation points the box at it; typing `/g`,
+  `/w Name` etc. switches to that conversation.
+- **Looks like the game**: background colour and opacity come from your chat window settings, message
+  colours from your chat colour settings, text size from your chat font size, and the frame, bubbles,
+  buttons and fonts are Blizzard's own art. You can override the opacity and text size in settings.
+- Drag the window by its top or the left side, resize from the bottom-right corner. Closing it shows a small
+  button with your unread count; pressing Enter brings the window back. Conversation history is kept per
+  character (300 messages each); chat-tab feeds aren't saved. Key bindings: **Show / hide Messages** and
+  **Reply to the last whisper** (Options > Keybindings > TitanChat).
+- Settings: TitanUI > TitanChat (or `/tchat config`). Untick **Replace Blizzard's chat** (then `/reload`) to
+  keep Blizzard's chat and use Messages as a separate window with its own message box; Blizzard's chat then
+  gets TitanChat's flatter look (dark panel, flat tabs, side buttons hidden).
 
-Blizzard's chat keeps running underneath (system messages, loot, combat log), with the flatter look:
-dark flat panel, flat tabs with a class-coloured line under the one you're viewing, a flat input box
-that lights up while you type, and the column of buttons beside chat hidden. Font size, colours and
-channels stay in Blizzard's chat settings (right-click a tab).
-
-In combat the game can lock chat text so addons can't read it. Messages still shows those messages,
-but they get a fixed-size bubble and aren't saved, and a whisper from a locked sender goes into a
-"Locked in combat" conversation (reply from Blizzard chat).
+In combat the game can lock chat text so addons can't read it. Messages still shows those messages, but
+they get a fixed-size bubble and aren't saved, and a whisper from a locked sender goes into a "Locked in
+combat" conversation.
 
 ## TitanMeter
 
