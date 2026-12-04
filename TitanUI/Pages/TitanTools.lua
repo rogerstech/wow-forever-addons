@@ -81,11 +81,25 @@ local function Build(p, TT)
 	if db.cds then
 		p:Check("Show the defensive cooldown bar", function() return db.cds.enabled end,
 			function(v) db.cds.enabled = v; if TT.UpdateCooldownsEnabled then TT:UpdateCooldownsEnabled() end end,
-			"Your defensives and taunts with a cooldown sweep. Grey = on cooldown, gold glow = active on you.")
+			"Your defensives and taunts as click-to-cast buttons with a cooldown sweep. Grey = on cooldown, gold glow = active on you.")
 		p:Check("Show it while solo too", function() return db.cds.solo end,
 			function(v) db.cds.solo = v; if TT.UpdateCooldownsEnabled then TT:UpdateCooldownsEnabled() end end)
 		p:Check("Flash when a cooldown is ready", function() return db.cds.flash end,
 			function(v) db.cds.flash = v end)
+		if TT.CooldownChoices then
+			for _, name in ipairs(TT:CooldownChoices()) do
+				p:Check("  " .. name, function() return TT:CooldownHas(name) end,
+					function(v) if v then TT:CooldownAdd(name) else TT:CooldownRemove(name) end end,
+					"Show this spell on the bar (only if you know it). Ticking adds it at the end.")
+			end
+			p:Buttons({
+				{ "Reset to default spells", function() TT:CooldownReset() end,
+					"Put back the built-in spell list and order for your class." },
+			})
+			p:Note("Click a button to cast (taunts go on your target). Drag spells from your spellbook onto the bar "
+				.. "to add them; Shift-drag a button onto another to move it, or off the bar to remove it. "
+				.. "Keys: Esc > Options > Keybindings > AddOns > TitanTools. Changes wait until combat ends.")
+		end
 	end
 
 	p:Header("Move")

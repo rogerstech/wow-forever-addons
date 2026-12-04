@@ -12,7 +12,7 @@ They were written against Blizzard's own Forever-branch UI source.
 | **TitanFish** | Fishing helper: double-right-click the water to cast, louder splash while you fish, one-click best lure with time left, pole/weapon swap, catch log, and your skill vs the zone. | `/tfish` |
 | **TitanTips** | Better tooltips: item level, which of your professions use an item, how many your other characters hold, class-coloured names and who a unit is targeting. | `/ttips` |
 | **TitanBars** | Bartender-style action bars. Hides the Blizzard bars and their art (gryphons, border, page arrows). Gives you 8 bars you can turn on/off, move, resize, set buttons per row, spacing, opacity and show/hide rules, plus hover-to-bind keys. Also moves/resizes the bag bar and menu buttons and strips their art. Optional cooldown numbers on buttons; icons turn red out of range and strong blue when you're short on mana. Info panel along the top or bottom with coordinates, zone, clock, FPS/latency, gold, durability, bag space and XP, holding the bags and menu buttons. | `/tb` |
-| **TitanTools** | Buff reminder (druid and paladin buffs) and a tank form warning (Bear Form or Righteous Fury), a target-of-target frame for tanking, nameplate aggro colours, auto-repair and junk selling, quest auto-accept and turn-in, an Open All mail button, a paladin blessing helper (one button or key blesses the next person who needs it), **healer save buttons** (Divine Intervention, Blessing of Protection, Lay on Hands on your healer without targeting them) and a **defensive cooldown bar** for tanks. | `/ttools` |
+| **TitanTools** | Buff reminder (druid and paladin buffs) and a tank form warning (Bear Form or Righteous Fury), a target-of-target frame for tanking, nameplate aggro colours, auto-repair and junk selling, quest auto-accept and turn-in, an Open All mail button, a paladin blessing helper (one button or key blesses the next person who needs it), **healer save buttons** (Divine Intervention, Blessing of Protection, Lay on Hands on your healer without targeting them) and a click-to-cast, customisable **defensive cooldown bar** for tanks. | `/ttools` |
 | **TitanFrames** | Move and resize the minimap and XP bar (party and raid frames are in TitanUnits), and show map coordinates on the minimap. Viewport (shrink the game world to leave black space for your UI), an optional square, resizable minimap, and hiding the XP / reputation bars. | `/tf` |
 | **TitanChat** | **Messages** replaces the chat window with a DM-style one: your chat tabs, Guild, Party, Raid, Say, channels and one conversation per person you whisper on the left with unread badges; message bubbles with a timestamp on every message; clickable item/spell/quest/player links and web addresses. Uses the game's own chat colours, opacity, fonts and art, and Blizzard's own message box. | `/tchat` |
 | **TitanQuests** | A cleaner quest tracker that replaces Blizzard's. Quests grouped by zone, fold quests or zones away, quest item buttons, and one button (or key) to minimize it. Minimizes itself in dungeons and raids. | `/tquests` |
@@ -448,8 +448,15 @@ Lay on Hands, Blessing of Protection, Divine Intervention, Blessing of Freedom a
 Shield Wall, Last Stand, Shield Block, Taunt, Mocking Blow, Challenging Shout and Berserker Rage; druids
 Frenzied Regeneration, Barkskin, Growl, Challenging Roar and Enrage. Only spells you know are shown. Grey =
 on cooldown, a flash when it's ready again, a gold glow while its effect is on you. Hover for the spell's
-tooltip. It only shows cooldowns (your action bars do the casting). Settings in TitanUI > TitanTools (show
-while solo, ready flash); move it with `/ttools unlock`.
+tooltip.
+
+**Click to cast:** left-click a button to cast it (taunts and Hammer of Justice go on your target). Bind keys in
+Esc > Options > Keybindings > AddOns > TitanTools ("Defensive cooldown bar: button 1-12").
+
+**Customise it** (out of combat, saved per class): drag any spell from your spellbook or action bars onto the bar
+to add it (drop it on a button to put it in that spot); Shift-drag a button onto another to move it, or off the
+bar to remove it. TitanUI > TitanTools also has a tick box per spell and **Reset to default spells**. Up to 12
+buttons. Other settings there: show while solo, ready flash. Move it with `/ttools unlock`.
 
 Spells are found by name in your spellbook, so it works with Forever's own spell IDs. If the bar finds none it
 says so on screen. `/ttools cds` lists every spell it looked for and whether you know it.

@@ -7,4 +7,28 @@
 	</Binding>
 	<Binding name="CLICK TitanToolsSaveLOH:LeftButton">
 	</Binding>
+	<Binding name="CLICK TitanToolsCD1:LeftButton">
+	</Binding>
+	<Binding name="CLICK TitanToolsCD2:LeftButton">
+	</Binding>
+	<Binding name="CLICK TitanToolsCD3:LeftButton">
+	</Binding>
+	<Binding name="CLICK TitanToolsCD4:LeftButton">
+	</Binding>
+	<Binding name="CLICK TitanToolsCD5:LeftButton">
+	</Binding>
+	<Binding name="CLICK TitanToolsCD6:LeftButton">
+	</Binding>
+	<Binding name="CLICK TitanToolsCD7:LeftButton">
+	</Binding>
+	<Binding name="CLICK TitanToolsCD8:LeftButton">
+	</Binding>
+	<Binding name="CLICK TitanToolsCD9:LeftButton">
+	</Binding>
+	<Binding name="CLICK TitanToolsCD10:LeftButton">
+	</Binding>
+	<Binding name="CLICK TitanToolsCD11:LeftButton">
+	</Binding>
+	<Binding name="CLICK TitanToolsCD12:LeftButton">
+	</Binding>
 </Bindings>
