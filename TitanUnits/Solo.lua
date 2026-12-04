@@ -181,9 +181,17 @@ local function Create(unit)
 	f:HookScript("OnLeave", GameTooltip_Hide)
 	f:RegisterForDrag("LeftButton")
 	f:SetScript("OnDragStart", function(self)
-		if not TU:SoloCfg().locked and not InCombatLockdown() then self:StartMoving() end
+		if not TU:SoloCfg().locked and not InCombatLockdown() then self.moving = true; self:StartMoving() end
 	end)
+	-- Only stop a move we started; if combat began mid-drag, finish it when combat ends
+	-- (the game blocks moving unit frames in combat).
 	f:SetScript("OnDragStop", function(self)
+		if not self.moving then return end
+		if InCombatLockdown() then
+			self.finishMove = true
+			return
+		end
+		self.moving = nil
 		self:StopMovingOrSizing()
 		local s = self:GetEffectiveScale()
 		TU:SoloCfg().pos[self.unit] = { x = self:GetLeft() * s, y = self:GetTop() * s }
@@ -803,7 +811,16 @@ function TU:SetupSolo()
 			end
 		elseif event == "PLAYER_TARGET_CHANGED" then
 			TU:SoloUpdate(frames.target)
-		elseif event == "PLAYER_REGEN_ENABLED" and pending then
+		elseif event == "PLAYER_REGEN_ENABLED" and (pending or (frames.player and frames.player.finishMove)
+			or (frames.target and frames.target.finishMove)) then
+			for _, f in pairs(frames) do
+				if f.finishMove then
+					f.finishMove, f.moving = nil, nil
+					f:StopMovingOrSizing()
+					local s = f:GetEffectiveScale()
+					TU:SoloCfg().pos[f.unit] = { x = f:GetLeft() * s, y = f:GetTop() * s }
+				end
+			end
 			TU:ApplySolo()
 		else
 			TU:SoloUpdate(frames.player, "SoloInfo")

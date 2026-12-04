@@ -663,6 +663,13 @@ local function SetText(fs, value)
 	end
 end
 
+-- Text measurements can come back "secret" in combat even for an ordinary message (the
+-- game taints the whole string). Plain Lua can't do maths on them, so fall back to a guess.
+local function Measure(v, fallback)
+	if v == nil or S(v) then return fallback end
+	return v
+end
+
 -- Lays out one message; returns its height.
 local function SetRow(r, m, head, width)
 	local face, size = Font()
@@ -691,7 +698,7 @@ local function SetRow(r, m, head, width)
 			return math.floor(size * 1.2 * 2 + 0.5)
 		end
 		r.text:SetText(m.text)
-		return r.text:GetStringHeight()
+		return Measure(r.text:GetStringHeight(), math.floor(size * 1.2 * 2 + 0.5))
 	end
 
 	local cr, cg, cb = TypeColor(m.ct)
@@ -721,7 +728,7 @@ local function SetRow(r, m, head, width)
 			r.text:SetText(m.text)
 		end
 		r.time:SetPoint("LEFT", r.text, "RIGHT", 6, 0)
-		return (m.secret and size * 2.5 or r.text:GetStringHeight()) + 6
+		return (m.secret and size * 2.5 or Measure(r.text:GetStringHeight(), size * 2.5)) + 6
 	end
 
 	local maxW = math.floor(width * 0.74) - BX * 2
@@ -735,9 +742,9 @@ local function SetRow(r, m, head, width)
 		h = math.floor(size * 1.2 * 3 + 0.5)
 	else
 		r.text:SetText(m.text)
-		local w = r.text:GetUnboundedStringWidth()
+		local w = Measure(r.text:GetUnboundedStringWidth(), maxW)
 		if w + 2 < maxW then r.text:SetWidth(math.ceil(w) + 2) end
-		h = r.text:GetStringHeight()
+		h = Measure(r.text:GetStringHeight(), math.floor(size * 1.2 * 3 + 0.5))
 	end
 
 	local top = -(headH + BY)
