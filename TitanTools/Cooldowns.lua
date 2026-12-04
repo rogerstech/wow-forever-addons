@@ -328,26 +328,53 @@ local function Sources(f)
 	return out
 end
 
+-- Cooldown lengths seen out of combat (talents and gear included), by spell name.
+local knownDur = {}
+-- Our own timers, started when you cast a spell: name -> { start, duration }. In combat the
+-- game hides cooldown numbers from addons, so the bar can't read them until combat ends.
+local localCD = {}
+
+local function BaseCooldown(f)
+	if knownDur[f.name] then return knownDur[f.name] end
+	local ms
+	if GetSpellBaseCooldown then
+		local ok, v = pcall(GetSpellBaseCooldown, f.id)
+		if ok and not Secret(v) then ms = v end
+	end
+	if ms and ms > 1600 then return ms / 1000 end
+end
+
 function TT:UpdateCooldowns()
 	if not bar or not bar:IsShown() then return end
 	local now = GetTime()
 	for _, f in ipairs(icons) do
 		if f:IsShown() and f.id then
-			local onCD, best, secret
+			local onCD, best, secret, readable
 			for _, src in ipairs(Sources(f)) do
 				local st, du = src[2], src[3]
 				if Secret(st) or Secret(du) then
 					secret = secret or src
-				elseif du > 1.6 and st + du > now then
-					-- A real cooldown (the global cooldown is left out, so it doesn't flash every press).
-					if not best or st + du > best[2] + best[3] then best = src end
+				else
+					readable = true
+					if du > 1.6 and st + du > now then
+						-- A real cooldown (the global cooldown is left out, so it doesn't flash every press).
+						if not best or st + du > best[2] + best[3] then best = src end
+					end
 				end
 			end
+			local own = localCD[f.name]
+			if own and own[1] + own[2] <= now then localCD[f.name] = nil; own = nil end
 			if best then
+				-- The game's own numbers win whenever we can read them.
 				f.cd:SetCooldown(best[2], best[3])
+				knownDur[f.name] = best[3]
+				localCD[f.name] = nil
 				onCD = true
-			elseif secret then
-				-- In combat the numbers can be hidden from addons; the cooldown widget takes them as they are.
+			elseif own then
+				if f.shown ~= own then f.cd:SetCooldown(own[1], own[2]); f.shown = own end
+				onCD = true
+			elseif secret and not readable then
+				-- Last resort: hand the hidden numbers to the cooldown widget as they are.
 				local done
 				if C_Spell and C_Spell.GetSpellCooldownDuration and f.cd.SetCooldownFromDurationObject then
 					local ok, d = pcall(C_Spell.GetSpellCooldownDuration, f.id)
@@ -357,12 +384,27 @@ function TT:UpdateCooldowns()
 			elseif f.cdReal then
 				f.cd:Clear()
 			end
+			if not own then f.shown = nil end
 			f.cdReal = onCD
 			f.icon:SetDesaturated(onCD and true or false)
 			f.icon:SetAlpha(onCD and 0.75 or 1)
 			f.active:SetShown(Active(f.ids) == true)
 		end
 	end
+end
+
+-- You cast something: if it's on the bar, start its timer ourselves.
+local function OnCast(spellID)
+	if not spellID or Secret(spellID) then return end
+	local name = SpellNameOf(spellID)
+	if not name or Secret(name) then return end
+	for _, f in ipairs(icons) do
+		if f:IsShown() and f.name == name then
+			local dur = BaseCooldown(f)
+			if dur then localCD[name] = { GetTime(), dur } end
+		end
+	end
+	TT:UpdateCooldowns()
 end
 
 -- /ttools cds: what each source says about each button's cooldown right now.
@@ -418,7 +460,11 @@ function TT:SetupCooldowns()
 	local cd = CreateFrame("Frame")
 	cd:RegisterEvent("SPELL_UPDATE_COOLDOWN")
 	cd:RegisterUnitEvent("UNIT_AURA", "player")
-	cd:SetScript("OnEvent", function() TT:UpdateCooldowns() end)
+	pcall(cd.RegisterUnitEvent, cd, "UNIT_SPELLCAST_SUCCEEDED", "player")
+	cd:SetScript("OnEvent", function(_, event, _, _, spellID)
+		if event == "UNIT_SPELLCAST_SUCCEEDED" then return OnCast(spellID) end
+		TT:UpdateCooldowns()
+	end)
 	C_Timer.NewTicker(0.5, function() TT:UpdateCooldowns() end)
 
 	self:RegisterMovable(bar, "cds", "Defensive cooldowns", { "CENTER", UIParent, "CENTER", 0, -140 })
