@@ -300,6 +300,9 @@ function M:OnChat(event, text, sender, _, _, _, _, _, chanNum, chanBase, _, _, g
 	c.last = m.t
 
 	if (c.kind == "whisper" or c.kind == "bn") and not me then M.lastTell = c.key end
+	if not me and (c.key == "party" or c.key == "raid" or c.key == "instance") then
+		pcall(M.Preview, M, m, event)
+	end
 	self:Arrived(c, me)
 	if (c.kind == "whisper" or c.kind == "bn") and not me and db.dmAutoOpen and not (win and win:IsShown()) then
 		self:Open(c.key)
@@ -986,6 +989,12 @@ end
 -- Window
 ---------------------------------------------------------------------------
 local function SavePos(frame, key)
+	-- Docked to the TitanBars panel: the panel decides where it sits, so snap back instead.
+	if (frame == win or frame == launcher) and M:DockPanel() then
+		M.dockSig = nil
+		M:Dock()
+		return
+	end
 	local p, _, rp, x, y = frame:GetPoint(1)
 	TC.db[key] = { p, rp, x, y }
 end
@@ -998,7 +1007,7 @@ local function Button(parent, text, w, h)
 end
 
 local function StartMove()
-	if not TC.db.dmLocked then win:StartMoving() end
+	if not TC.db.dmLocked and not M:DockPanel() then win:StartMoving() end
 end
 
 local function Build()
@@ -1223,6 +1232,7 @@ local function Build()
 		M:Refresh()
 		Changed()
 	end)
+	win:HookScript("OnHide", function() M:UpdateLauncher() end)
 	win:SetScript("OnHide", function()
 		if input then input:ClearFocus() end
 		M:UpdateLauncher()
@@ -1245,6 +1255,8 @@ end
 function M:Open(key)
 	if not TC.db.dm then return TC:Print("Messages is turned off (/tchat config).") end
 	if not win then Build() end
+	self.dockSig = nil
+	self:Dock()
 	win:Show()
 	local target = key or self.active or TC.db.dmActive
 	if not (target and (convos[target] or GROUPS[target])) then
@@ -1367,13 +1379,14 @@ local function BuildLauncher()
 			M:Toggle()
 		end
 	end)
-	launcher:SetScript("OnDragStart", function(self) self:StartMoving() end)
+	launcher:SetScript("OnDragStart", function(self) if not M:DockPanel() then self:StartMoving() end end)
 	launcher:SetScript("OnDragStop", function(self) self:StopMovingOrSizing(); SavePos(self, "dmLaunchPoint") end)
 	launcher:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 		GameTooltip:AddLine("Messages")
 		GameTooltip:AddLine(("%d unread"):format(M:Unread()), 1, 1, 1)
-		GameTooltip:AddLine("Click: show / hide  -  Drag: move  -  Right-click: settings", 0.6, 0.6, 0.6)
+		GameTooltip:AddLine(M:DockPanel() and "Click: show / hide  -  Right-click: settings"
+			or "Click: show / hide  -  Drag: move  -  Right-click: settings", 0.6, 0.6, 0.6)
 		GameTooltip:Show()
 	end)
 	launcher:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -1391,12 +1404,16 @@ function M:UpdateLauncher()
 	if not TC.db then return end
 	-- As the chat window it's always there, so the button only shows while it's hidden.
 	local want = TC.db.dm and TC.db.dmLauncher and not (self.replacing and win and win:IsShown())
+	if TC.db.dm and self:DockPanel() then want = true end -- on the panel it's the show/hide button, always there
+	self:UpdatePreview()
 	if not want then
 		if launcher then launcher:Hide() end
+		self:Dock()
 		return
 	end
 	if not launcher then BuildLauncher() end
 	launcher:Show()
+	self:Dock()
 	local n = self:Unread()
 	if n > 0 then
 		launcher.count:SetText(n > 99 and "99+" or n)
@@ -1410,6 +1427,149 @@ function M:SetLocked(v)
 	TC.db.dmLocked = v and true or false
 	TC:Print(v and "Messages locked." or "Messages unlocked: drag the top or the left side to move, any edge to resize.")
 	self:Refresh()
+end
+
+
+---------------------------------------------------------------------------
+-- Docking to the TitanBars panel, and the fading group-chat preview
+---------------------------------------------------------------------------
+-- The TitanBars panel, if it's on and docking is wanted; plus whether it's at the top.
+function M:DockPanel()
+	local p = _G.TitanBarsPanel
+	if not (TC.db and TC.db.dmPanelDock and p and p:IsShown()) then return nil end
+	local TB = _G.TitanBars
+	local top = TB and TB.PanelCfg and TB:PanelCfg().position == "top"
+	return p, top
+end
+
+local preview
+
+-- Place the launcher, the window and the preview. Only does work when something changed,
+-- so it's cheap to call on every message.
+function M:Dock()
+	local p, top = self:DockPanel()
+	local lShown = launcher and launcher:IsShown()
+	local sig = (p and ((top and "t" or "b") .. math.floor(p:GetHeight() + 0.5)) or "free")
+		.. (lShown and "L" or "") .. (win and "W" or "") .. (preview and "P" or "")
+	if sig == self.dockSig then return end
+	local wasDocked = self.dockSig and self.dockSig:sub(1, 4) ~= "free"
+	self.dockSig = sig
+
+	if launcher then
+		launcher:ClearAllPoints()
+		if p then
+			local h = math.max(18, math.floor(p:GetHeight() - 4))
+			launcher:SetParent(p)
+			launcher:SetFrameStrata("MEDIUM")
+			launcher:SetSize(h, h)
+			launcher:SetPoint("LEFT", p, "LEFT", 6, 0)
+		else
+			local db = TC.db
+			launcher:SetParent(UIParent)
+			launcher:SetFrameStrata("MEDIUM")
+			launcher:SetSize(32, 32)
+			if db.dmLaunchPoint then
+				launcher:SetPoint(db.dmLaunchPoint[1], UIParent, db.dmLaunchPoint[2], db.dmLaunchPoint[3], db.dmLaunchPoint[4])
+			else
+				launcher:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", 20, 230)
+			end
+		end
+	end
+
+	-- Keep the panel's info text clear of the button.
+	local panel = _G.TitanBarsPanel
+	if panel and panel.info then
+		local inset = (p and lShown) and (launcher:GetWidth() + 8) or 0
+		panel.info:SetPoint("LEFT", panel, "LEFT", 12 + inset, 0)
+	end
+
+	if win then
+		if p then
+			win:ClearAllPoints()
+			if top then
+				win:SetPoint("TOPLEFT", p, "BOTTOMLEFT", 2, -2)
+			else
+				win:SetPoint("BOTTOMLEFT", p, "TOPLEFT", 2, 2)
+			end
+		elseif wasDocked then
+			local db = TC.db
+			win:ClearAllPoints()
+			if db.dmPoint then
+				win:SetPoint(db.dmPoint[1], UIParent, db.dmPoint[2], db.dmPoint[3], db.dmPoint[4])
+			else
+				win:SetPoint("CENTER", 0, 60)
+			end
+		end
+	end
+
+	if preview then
+		preview:ClearAllPoints()
+		if p and top then
+			preview:SetPoint("TOPLEFT", p, "BOTTOMLEFT", 8, -6)
+		elseif p then
+			preview:SetPoint("BOTTOMLEFT", p, "TOPLEFT", 8, 6)
+		elseif lShown then
+			preview:SetPoint("BOTTOMLEFT", launcher, "TOPLEFT", 0, 6)
+		else
+			preview:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", 20, 270)
+		end
+	end
+end
+
+local function BuildPreview()
+	preview = CreateFrame("ScrollingMessageFrame", "TitanChatPreview", UIParent)
+	preview:SetSize(460, 120)
+	preview:SetFrameStrata("LOW")
+	preview:SetFontObject(ChatFontNormal)
+	preview:SetJustifyH("LEFT")
+	preview:SetMaxLines(6)
+	preview:SetFading(true)
+	preview:SetFadeDuration(2)
+	preview:SetTimeVisible(TC.db.dmPreviewTime or 10)
+	pcall(preview.SetInsertMode, preview, SCROLLING_MESSAGE_FRAME_INSERT_MODE_BOTTOM or "BOTTOM")
+	preview:SetShadowOffset(1, -1)
+	preview:EnableMouse(false)   -- click-through: never in the way of the game
+	preview:EnableMouseWheel(false)
+	M.dockSig = nil
+	M:Dock()
+end
+
+-- Show/hide the preview: only while Messages is hidden (it shows everything itself).
+function M:UpdatePreview()
+	local db = TC.db
+	local want = db.dm and db.dmPreview and not (win and win:IsShown())
+	if not want then
+		if preview then preview:Hide(); preview:Clear() end
+		return
+	end
+	if not preview then BuildPreview() end
+	preview:SetTimeVisible(db.dmPreviewTime or 10)
+	preview:Show()
+end
+
+local PREVIEW_TAG = {
+	CHAT_MSG_PARTY = "Party", CHAT_MSG_PARTY_LEADER = "Party Leader", CHAT_MSG_RAID = "Raid",
+	CHAT_MSG_RAID_LEADER = "Raid Leader", CHAT_MSG_RAID_WARNING = "Raid Warning",
+	CHAT_MSG_INSTANCE_CHAT = "Instance", CHAT_MSG_INSTANCE_CHAT_LEADER = "Instance Leader",
+}
+
+-- One party/raid/instance line into the preview, in that chat's colour.
+function M:Preview(m, event)
+	if not (TC.db.dm and TC.db.dmPreview) or (win and win:IsShown()) then return end
+	if not preview then BuildPreview() end
+	if not preview:IsShown() then self:UpdatePreview() end
+	local info = ChatTypeInfo and ChatTypeInfo[(event:gsub("^CHAT_MSG_", ""))]
+	local r, g, b = info and info.r or 0.67, info and info.g or 0.67, info and info.b or 1
+	local tag = "[" .. (PREVIEW_TAG[event] or "Group") .. "] "
+	if m.secret then
+		-- Hidden in combat: the frame can show it, plain Lua can't build a line from it.
+		local ok = pcall(function() preview:AddMessage(tag .. m.from .. ": " .. m.text, r, g, b) end)
+		if not ok then pcall(preview.AddMessage, preview, m.text, r, g, b) end
+		return
+	end
+	local name = m.from and Short(m.from) or "?"
+	if m.cls then name = ("|c%s%s|r"):format(ClassHex(m.cls), name) end
+	preview:AddMessage(tag .. name .. ": " .. (m.text or ""), r, g, b)
 end
 
 -- Settings changed (or the game's chat colour/opacity): re-apply the look.
@@ -1471,7 +1631,13 @@ ev:SetScript("OnEvent", function(_, event, ...)
 			if FCF_OpenNewWindow then hooksecurefunc("FCF_OpenNewWindow", function() M:HideBlizzard() end) end
 			M:Open()
 		end
+		-- Re-dock whenever the TitanBars panel is turned on/off, moved or resized.
+		local TB = _G.TitanBars
+		if TB and TB.ApplyPanel then
+			hooksecurefunc(TB, "ApplyPanel", function() M.dockSig = nil; M:UpdateLauncher() end)
+		end
 		M:UpdateLauncher()
+		C_Timer.After(2, function() M.dockSig = nil; M:UpdateLauncher() end)
 	elseif event == "PLAYER_LOGOUT" then
 		-- Feeds and secret values aren't saved.
 		if not convos then return end

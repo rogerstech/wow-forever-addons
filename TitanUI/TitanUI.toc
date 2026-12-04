@@ -2,7 +2,7 @@
 ## Title: TitanUI
 ## Notes: One settings window for every Titan addon: pick an addon (and page) on the left, change its settings on the right. Also catches errors from Titan addons into a log you can copy (/tui errors).
 ## Author: Adam Rogers
-## Version: 1.5.1
+## Version: 1.5.2
 ## SavedVariables: TitanUIDB
 ## OptionalDeps: TitanBars, TitanFrames, TitanTools, TitanQuests, TitanMap, TitanMeter, TitanChat, TitanBags, TitanCraft, TitanUnits, TitanGear, TitanFish, TitanTips
 ## IconTexture: Interface\Icons\INV_Misc_Gear_01

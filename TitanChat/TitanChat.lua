@@ -17,6 +17,9 @@ local DEFAULTS = {
 	-- Messages (the DM-style window, Messenger.lua)
 	dm = true,          -- collect conversations + show the launcher
 	dmLauncher = true,  -- small button with the unread count
+	dmPanelDock = true, -- button + window sit on the TitanBars panel when it's on
+	dmPreview = true,   -- party/raid/instance lines fade in above it while Messages is hidden
+	dmPreviewTime = 10, -- seconds a preview line stays before fading
 	dmAutoOpen = false, -- pop the window open on a new whisper
 	dmSay = true,       -- Say / Yell / emotes get a conversation
 	dmChannels = true,  -- General, Trade etc. get conversations

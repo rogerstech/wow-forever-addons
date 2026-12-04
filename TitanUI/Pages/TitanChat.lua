@@ -23,6 +23,11 @@ local function Build(p, TC)
 	p:Check("Show the launcher button", Get("dmLauncher"), Set("dmLauncher"),
 		"Button with your unread count, shown while Messages is hidden. Drag it to move it.")
 	p:Check("Open it when someone whispers you", Get("dmAutoOpen"), Set("dmAutoOpen"))
+	p:Check("Dock to the TitanBars panel", Get("dmPanelDock"), Set("dmPanelDock"),
+		"When the TitanBars panel is on, the Messages button sits at its left end and the window opens attached to it.")
+	p:Check("Preview party and raid chat", Get("dmPreview"), Set("dmPreview"),
+		"While Messages is hidden, party, raid and instance chat shows for a few seconds above the panel (or the button), then fades.")
+	p:Slider("Preview stays for (seconds)", 3, 30, 1, Get("dmPreviewTime"), Set("dmPreviewTime"))
 	p:Check("Say, yell and emotes", Get("dmSay"), Set("dmSay"), "Give Say its own conversation.")
 	p:Check("Public channels (General, Trade...)", Get("dmChannels"), Set("dmChannels"))
 	p:Choice("Timestamps", CLOCK, Get("dmClock"), Set("dmClock"))
