@@ -289,29 +289,96 @@ function TT:LayoutCooldowns()
 	self:UpdateCooldowns()
 end
 
+-- Every place the game might report this button's cooldown, as { label, start, duration }.
+-- On Forever the spellbook's spell ID isn't always the one the cooldown is kept on, so the
+-- spell is also asked for by name, by every known rank, and through any action bar slot
+-- holding it (the action bars show cooldowns correctly).
+local function Sources(f)
+	local out = {}
+	local function Add(label, start, dur)
+		if start ~= nil and dur ~= nil then table.insert(out, { label, start, dur }) end
+	end
+	local function Spell(label, key)
+		if C_Spell and C_Spell.GetSpellCooldown then
+			local ok, cd = pcall(C_Spell.GetSpellCooldown, key)
+			if ok and type(cd) == "table" then Add(label, cd.startTime, cd.duration) end
+		end
+	end
+	Spell("id " .. f.id, f.id)
+	if f.name then Spell("name", f.name) end
+	for _, id in ipairs(f.ids or {}) do if id ~= f.id then Spell("id " .. id, id) end end
+	if GetSpellCooldown and f.name then
+		local ok, st, du = pcall(GetSpellCooldown, f.name)
+		if ok then Add("old name", st, du) end
+	end
+	local slots
+	if C_ActionBar and C_ActionBar.FindSpellActionButtons then
+		local ok, r = pcall(C_ActionBar.FindSpellActionButtons, f.id)
+		if ok and type(r) == "table" then slots = r end
+	end
+	for _, slot in ipairs(slots or {}) do
+		if C_ActionBar and C_ActionBar.GetActionCooldown then
+			local ok, cd = pcall(C_ActionBar.GetActionCooldown, slot)
+			if ok and type(cd) == "table" then Add("action " .. slot, cd.startTime, cd.duration) end
+		elseif GetActionCooldown then
+			local ok, st, du = pcall(GetActionCooldown, slot)
+			if ok then Add("action " .. slot, st, du) end
+		end
+	end
+	return out
+end
+
 function TT:UpdateCooldowns()
 	if not bar or not bar:IsShown() then return end
+	local now = GetTime()
 	for _, f in ipairs(icons) do
 		if f:IsShown() and f.id then
-			local onCD
-			if C_Spell and C_Spell.GetSpellCooldown then
-				local ok, cd = pcall(C_Spell.GetSpellCooldown, f.id)
-				if ok and cd then
-					if Secret(cd.duration) or Secret(cd.startTime) then
-						pcall(f.cd.SetCooldown, f.cd, cd.startTime, cd.duration)
-					elseif cd.duration and cd.duration > 1.6 then
-						-- A real cooldown (the global cooldown is left out, so it doesn't flash every press).
-						f.cd:SetCooldown(cd.startTime, cd.duration)
-						onCD = (cd.startTime + cd.duration - GetTime()) > 0
-					elseif f.cd:IsShown() and not f.cdReal then
-						f.cd:Clear()
-					end
-					f.cdReal = onCD
+			local onCD, best, secret
+			for _, src in ipairs(Sources(f)) do
+				local st, du = src[2], src[3]
+				if Secret(st) or Secret(du) then
+					secret = secret or src
+				elseif du > 1.6 and st + du > now then
+					-- A real cooldown (the global cooldown is left out, so it doesn't flash every press).
+					if not best or st + du > best[2] + best[3] then best = src end
 				end
 			end
+			if best then
+				f.cd:SetCooldown(best[2], best[3])
+				onCD = true
+			elseif secret then
+				-- In combat the numbers can be hidden from addons; the cooldown widget takes them as they are.
+				local done
+				if C_Spell and C_Spell.GetSpellCooldownDuration and f.cd.SetCooldownFromDurationObject then
+					local ok, d = pcall(C_Spell.GetSpellCooldownDuration, f.id)
+					if ok and d then done = pcall(f.cd.SetCooldownFromDurationObject, f.cd, d) end
+				end
+				if not done then pcall(f.cd.SetCooldown, f.cd, secret[2], secret[3]) end
+			elseif f.cdReal then
+				f.cd:Clear()
+			end
+			f.cdReal = onCD
 			f.icon:SetDesaturated(onCD and true or false)
 			f.icon:SetAlpha(onCD and 0.75 or 1)
 			f.active:SetShown(Active(f.ids) == true)
+		end
+	end
+end
+
+-- /ttools cds: what each source says about each button's cooldown right now.
+function TT:CooldownsDebug()
+	for _, f in ipairs(icons) do
+		if f:IsShown() and f.id then
+			local parts = {}
+			for _, src in ipairs(Sources(f)) do
+				local st, du = src[2], src[3]
+				if Secret(st) or Secret(du) then
+					table.insert(parts, src[1] .. "=secret")
+				else
+					table.insert(parts, ("%s=%.1f/%.1f"):format(src[1], math.max(0, st + du - GetTime()), du))
+				end
+			end
+			self:Print(("  [%d] %s: %s"):format(f.index, f.name or "?", #parts > 0 and table.concat(parts, ", ") or "no source answered"))
 		end
 	end
 end
@@ -373,6 +440,8 @@ function TT:CooldownsReport()
 	end
 	if bar and bar:IsShown() then
 		local x, y = bar:GetCenter()
+		self:Print("Buttons (source=seconds left/duration; use a spell, then run /ttools cds again):")
+		self:CooldownsDebug()
 		self:Print(("  Bar centre at %d, %d. /ttools unlock shows it as a green box you can drag."):format(x or 0, y or 0))
 	end
 end
