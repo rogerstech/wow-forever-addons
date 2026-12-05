@@ -27,6 +27,8 @@ local function Build(p, TC)
 		"When the TitanBars panel is on, the Messages button sits at its left end and the window opens attached to it.")
 	p:Check("Preview party and raid chat", Get("dmPreview"), Set("dmPreview"),
 		"While Messages is hidden, party, raid and instance chat shows for a few seconds above the panel (or the button), then fades.")
+	p:Check("Preview whispers too", Get("dmPreviewWhispers"), Set("dmPreviewWhispers"),
+		"Whispers and Battle.net whispers also show in the preview while Messages is hidden.")
 	p:Slider("Preview stays for (seconds)", 3, 30, 1, Get("dmPreviewTime"), Set("dmPreviewTime"))
 	p:Check("Say, yell and emotes", Get("dmSay"), Set("dmSay"), "Give Say its own conversation.")
 	p:Check("Public channels (General, Trade...)", Get("dmChannels"), Set("dmChannels"))

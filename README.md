@@ -260,9 +260,12 @@ hides it.
   **Reply to the last whisper** (Options > Keybindings > TitanChat).
 - **Docks to the TitanBars panel:** when the panel is on, the Messages button sits at its left end (click to
   show/hide) and the window opens attached to the panel, above it (or below a top panel). Resize it as usual.
-- **Group chat preview:** while Messages is hidden, party, raid and instance chat (leader and raid warnings
-  too) shows above the panel for 10 seconds, then fades. Click-through, so it never blocks the game. Both are
-  in TitanUI > TitanChat (dock on/off, preview on/off, how long lines stay).
+- **Chat preview:** while Messages is hidden, party, raid and instance chat (leader and raid warnings
+  too) and whispers (incl. Battle.net) show above the panel for 10 seconds, then fade. Click-through, so it
+  never blocks the game. All in TitanUI > TitanChat (dock on/off, preview on/off, whispers on/off, how long
+  lines stay).
+- Messages remembers whether you left it open or closed (starts closed). Pressing Enter while it's closed
+  opens it to type; after you send (or press Escape) it closes again and the preview carries on.
 - Settings: TitanUI > TitanChat (or `/tchat config`). Untick **Replace Blizzard's chat** (then `/reload`) to
   keep Blizzard's chat and use Messages as a separate window with its own message box; Blizzard's chat then
   gets TitanChat's flatter look (dark panel, flat tabs, side buttons hidden).

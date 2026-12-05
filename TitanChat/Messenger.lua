@@ -300,8 +300,9 @@ function M:OnChat(event, text, sender, _, _, _, _, _, chanNum, chanBase, _, _, g
 	c.last = m.t
 
 	if (c.kind == "whisper" or c.kind == "bn") and not me then M.lastTell = c.key end
-	if not me and (c.key == "party" or c.key == "raid" or c.key == "instance") then
-		pcall(M.Preview, M, m, event)
+	if not me and (c.key == "party" or c.key == "raid" or c.key == "instance"
+		or ((c.kind == "whisper" or c.kind == "bn" or c.kind == "locked") and db.dmPreviewWhispers ~= false)) then
+		pcall(M.Preview, M, m, event, c)
 	end
 	self:Arrived(c, me)
 	if (c.kind == "whisper" or c.kind == "bn") and not me and db.dmAutoOpen and not (win and win:IsShown()) then
@@ -1115,7 +1116,7 @@ local function Build()
 
 	local close = CreateFrame("Button", nil, head, "UIPanelCloseButton")
 	close:SetPoint("TOPRIGHT", 2, 2)
-	close:SetScript("OnClick", function() win:Hide() end)
+	close:SetScript("OnClick", function() M.peek = nil; TC.db.dmOpen = false; win:Hide() end)
 	local gear = Button(head, "Settings", 76, 22)
 	gear:SetPoint("RIGHT", close, "LEFT", -2, 0)
 	win.lock = Button(head, "Lock", 66, 22)
@@ -1266,7 +1267,14 @@ function M:Open(key)
 end
 
 function M:Toggle()
-	if win and win:IsShown() then win:Hide() else self:Open() end
+	self.peek = nil
+	if win and win:IsShown() then
+		win:Hide()
+		TC.db.dmOpen = false
+	else
+		self:Open()
+		TC.db.dmOpen = true
+	end
 end
 
 function M:OpenWhisper(name, focus)
@@ -1551,10 +1559,11 @@ local PREVIEW_TAG = {
 	CHAT_MSG_PARTY = "Party", CHAT_MSG_PARTY_LEADER = "Party Leader", CHAT_MSG_RAID = "Raid",
 	CHAT_MSG_RAID_LEADER = "Raid Leader", CHAT_MSG_RAID_WARNING = "Raid Warning",
 	CHAT_MSG_INSTANCE_CHAT = "Instance", CHAT_MSG_INSTANCE_CHAT_LEADER = "Instance Leader",
+	CHAT_MSG_WHISPER = "Whisper", CHAT_MSG_BN_WHISPER = "Whisper",
 }
 
--- One party/raid/instance line into the preview, in that chat's colour.
-function M:Preview(m, event)
+-- One party/raid/instance/whisper line into the preview, in that chat's colour.
+function M:Preview(m, event, c)
 	if not (TC.db.dm and TC.db.dmPreview) or (win and win:IsShown()) then return end
 	if not preview then BuildPreview() end
 	if not preview:IsShown() then self:UpdatePreview() end
@@ -1567,7 +1576,7 @@ function M:Preview(m, event)
 		if not ok then pcall(preview.AddMessage, preview, m.text, r, g, b) end
 		return
 	end
-	local name = m.from and Short(m.from) or "?"
+	local name = m.from and Short(m.from) or (c and c.kind == "bn" and BNName(c.target)) or "?"
 	if m.cls then name = ("|c%s%s|r"):format(ClassHex(m.cls), name) end
 	preview:AddMessage(tag .. name .. ": " .. (m.text or ""), r, g, b)
 end
@@ -1624,12 +1633,38 @@ ev:SetScript("OnEvent", function(_, event, ...)
 			Build()
 			M:HideBlizzard()
 			-- Pressing Enter while the window is hidden brings it back.
-			local function Activated() if win and not win:IsShown() then M:Open() end end
+			-- Blizzard also calls ActivateChat on its own (SETTINGS_LOADED: activate then deactivate
+			-- at once), so wait a frame and only open if a chat box is really active.
+			-- A window opened this way is a "peek": it closes again after you send / press Escape.
+			local function Activated()
+				if not win or win:IsShown() then return end
+				C_Timer.After(0, function()
+					local get = ChatFrameUtil and ChatFrameUtil.GetActiveWindow
+					local active = (get and get()) or _G.ACTIVE_CHAT_EDIT_BOX
+					if active and win and not win:IsShown() then
+						M:Open()
+						M.peek = true
+					end
+				end)
+			end
+			local function Deactivated()
+				if not M.peek then return end
+				C_Timer.After(0, function()
+					local get = ChatFrameUtil and ChatFrameUtil.GetActiveWindow
+					local active = (get and get()) or _G.ACTIVE_CHAT_EDIT_BOX
+					if M.peek and not active and win and win:IsShown() then
+						M.peek = nil
+						win:Hide()
+					end
+				end)
+			end
+			if ChatEdit_DeactivateChat then hooksecurefunc("ChatEdit_DeactivateChat", Deactivated) end
+			if ChatFrameUtil and ChatFrameUtil.DeactivateChat then hooksecurefunc(ChatFrameUtil, "DeactivateChat", Deactivated) end
 			if ChatEdit_ActivateChat then hooksecurefunc("ChatEdit_ActivateChat", Activated) end
 			if ChatFrameUtil and ChatFrameUtil.ActivateChat then hooksecurefunc(ChatFrameUtil, "ActivateChat", Activated) end
 			if FCF_OpenTemporaryWindow then hooksecurefunc("FCF_OpenTemporaryWindow", function() M:HideBlizzard() end) end
 			if FCF_OpenNewWindow then hooksecurefunc("FCF_OpenNewWindow", function() M:HideBlizzard() end) end
-			M:Open()
+			if TC.db.dmOpen then M:Open() end  -- else stays hidden: launcher + preview
 		end
 		-- Re-dock whenever the TitanBars panel is turned on/off, moved or resized.
 		local TB = _G.TitanBars
